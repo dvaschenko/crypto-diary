@@ -1,0 +1,38 @@
+package com.company.diary.vault;
+
+import com.company.diary.entity.User;
+import org.springframework.context.event.EventListener;
+import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.security.core.context.SecurityContext;
+import org.springframework.security.web.session.HttpSessionDestroyedEvent;
+import org.springframework.stereotype.Component;
+
+/**
+ * Locks vaults on inactivity and when the user's HTTP session ends.
+ */
+@Component
+public class VaultLockers {
+
+    private final VaultKeyStore keyStore;
+    private final VaultProperties properties;
+
+    public VaultLockers(final VaultKeyStore keyStore, final VaultProperties properties) {
+        this.keyStore = keyStore;
+        this.properties = properties;
+    }
+
+    @Scheduled(fixedDelay = 60_000)
+    public void lockIdleVaults() {
+        keyStore.lockIdle(properties.idleTimeout());
+    }
+
+    @EventListener
+    public void onSessionDestroyed(final HttpSessionDestroyedEvent event) {
+        for (SecurityContext context : event.getSecurityContexts()) {
+            if (context.getAuthentication() != null
+                    && context.getAuthentication().getPrincipal() instanceof User user) {
+                keyStore.remove(user.getId());
+            }
+        }
+    }
+}
