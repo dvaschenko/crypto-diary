@@ -105,4 +105,19 @@ class PracticeTemplateValidationTest {
         assertThatThrownBy(() -> authenticator.withUser(user, () -> dataManager.save(saved)))
                 .hasStackTraceContaining("template.noColumns");
     }
+
+    @Test
+    void tooManyRowsRejected() {
+        assertThatThrownBy(() -> authenticator.withUser(user, () -> {
+            PracticeTemplate t = dataManager.create(PracticeTemplate.class);
+            t.setName("huge");
+            t.setRowCount(PracticeTemplate.MAX_ROWS + 1);
+            PracticeColumn c = dataManager.create(PracticeColumn.class);
+            c.setTemplate(t);
+            c.setPosition(0);
+            c.setTitle("c");
+            return dataManager.save(t, c);
+        })).hasStackTraceContaining("template.badRows");
+        assertThat(templates()).isZero();
+    }
 }

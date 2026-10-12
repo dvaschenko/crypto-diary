@@ -13,14 +13,19 @@ import com.vaadin.flow.component.textfield.TextField;
  */
 public class ColumnEditor extends HorizontalLayout {
 
+    /** PRACTICE_COLUMN.TITLE and HINT are VARCHAR(255). */
+    private static final int MAX_LENGTH = 255;
+
     public ColumnEditor(final PracticeColumn column, final int index, final String titleLabel,
                         final String hintLabel, final Runnable onArchive) {
         TextField title = new TextField(titleLabel);
         title.setId("column-" + index + "-title");
+        title.setMaxLength(MAX_LENGTH);
         title.setValue(column.getTitle() == null ? "" : column.getTitle());
         title.addValueChangeListener(e -> column.setTitle(e.getValue()));
         TextField hint = new TextField(hintLabel);
         hint.setId("column-" + index + "-hint");
+        hint.setMaxLength(MAX_LENGTH);
         hint.setValue(column.getHint() == null ? "" : column.getHint());
         hint.addValueChangeListener(e -> column.setHint(e.getValue()));
         Button archive = new Button(VaadinIcon.TRASH.create(), e -> onArchive.run());

@@ -111,7 +111,8 @@ public class PracticeTemplateDetailView extends StandardDetailView<PracticeTempl
         String error = null;
         if (template.getName() == null || template.getName().isBlank()) {
             error = "template.noName";
-        } else if (template.getRowCount() != null && template.getRowCount() <= 0) {
+        } else if (template.getRowCount() != null
+                && (template.getRowCount() <= 0 || template.getRowCount() > PracticeTemplate.MAX_ROWS)) {
             error = "template.badRows";
         } else if (activeColumns().isEmpty()) {
             error = "template.noColumns";

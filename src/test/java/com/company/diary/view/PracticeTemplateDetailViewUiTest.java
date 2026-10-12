@@ -100,4 +100,11 @@ class PracticeTemplateDetailViewUiTest {
                 .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("columns", FetchPlan.BASE)).one();
         assertThat(saved.getColumns()).extracting(PracticeColumn::getTitle).containsExactly("Единственная");
     }
+
+    @Test
+    void columnFieldsLimitedToColumnLength() {
+        PracticeTemplateDetailView view = openNew();
+        assertThat(UiTestUtils.<TextField>getComponent(view, "column-0-title").getMaxLength()).isEqualTo(255);
+        assertThat(UiTestUtils.<TextField>getComponent(view, "column-0-hint").getMaxLength()).isEqualTo(255);
+    }
 }

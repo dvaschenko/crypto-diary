@@ -43,7 +43,8 @@ public class PracticeTemplateListener {
         if (template.getName() == null || template.getName().isBlank()) {
             throw new PracticeTemplateInvalidException("template.noName");
         }
-        if (template.getRowCount() != null && template.getRowCount() <= 0) {
+        if (template.getRowCount() != null
+                && (template.getRowCount() <= 0 || template.getRowCount() > PracticeTemplate.MAX_ROWS)) {
             throw new PracticeTemplateInvalidException("template.badRows");
         }
     }

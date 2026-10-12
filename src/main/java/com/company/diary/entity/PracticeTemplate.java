@@ -23,6 +23,9 @@ import java.util.UUID;
 @Entity
 public class PracticeTemplate {
 
+    /** Upper bound for a fixed row count: a typo like 3000 would create thousands of cells. */
+    public static final int MAX_ROWS = 200;
+
     @JmixGeneratedValue
     @Id
     @Column(name = "ID", nullable = false)
