@@ -2,6 +2,8 @@ package com.company.diary.security;
 
 import com.company.diary.entity.Block;
 import com.company.diary.entity.Entry;
+import com.company.diary.entity.PracticeColumn;
+import com.company.diary.entity.PracticeTemplate;
 import com.company.diary.entity.SecretText;
 import io.jmix.security.model.EntityAttributePolicyAction;
 import io.jmix.security.model.EntityPolicyAction;
@@ -28,7 +30,17 @@ public interface DiaryUserRole {
     @EntityAttributePolicy(entityClass = SecretText.class, attributes = "*", action = EntityAttributePolicyAction.MODIFY)
     void secretText();
 
-    @ViewPolicy(viewIds = {"Entry.list", "Entry.detail"})
-    @MenuPolicy(menuIds = "Entry.list")
+    @EntityPolicy(entityClass = PracticeTemplate.class, actions = EntityPolicyAction.ALL)
+    @EntityAttributePolicy(entityClass = PracticeTemplate.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    void practiceTemplate();
+
+    @EntityPolicy(entityClass = PracticeColumn.class, actions = EntityPolicyAction.ALL)
+    @EntityAttributePolicy(entityClass = PracticeColumn.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    void practiceColumn();
+
+    @ViewPolicy(viewIds = {"Entry.list", "Entry.detail", "PracticeTemplate.library", "PracticeTemplate.detail"})
+    @MenuPolicy(menuIds = {"Entry.list", "PracticeTemplate.library"})
     void views();
 }
