@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PracticeLibraryView.title">
+    <layout>
+        <hbox width="100%" alignItems="CENTER">
+            <tabs id="tabs">
+                <tab id="tabBuiltIn" label="msg://tab.builtIn"/>
+                <tab id="tabShared" label="msg://tab.shared"/>
+                <tab id="tabMine" label="msg://tab.mine"/>
+            </tabs>
+            <button id="createTemplateButton" text="msg://createTemplate" icon="PLUS"/>
+        </hbox>
+        <div id="cards" width="100%" classNames="practice-cards"/>
+    </layout>
+</view>

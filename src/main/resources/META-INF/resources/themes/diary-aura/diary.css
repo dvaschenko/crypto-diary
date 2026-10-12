@@ -1,1 +1,12 @@
 /* Define your styles here */
+.practice-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+    gap: var(--lumo-space-m, 1rem);
+}
+
+.practice-card {
+    border: 1px solid var(--lumo-contrast-10pct, rgba(0, 0, 0, 0.1));
+    border-radius: var(--lumo-border-radius-l, 0.75rem);
+    padding: var(--lumo-space-m, 1rem);
+}

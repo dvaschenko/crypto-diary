@@ -18,6 +18,7 @@
             <textField id="searchField" placeholder="msg://search" width="24em"
                        clearButtonVisible="true" valueChangeMode="LAZY"/>
             <button id="createButton" action="entriesDataGrid.createAction"/>
+            <button id="newPracticeButton" text="msg://newPractice" icon="CLIPBOARD_TEXT"/>
             <button id="editButton" action="entriesDataGrid.editAction"/>
             <button id="removeButton" action="entriesDataGrid.removeAction"/>
         </hbox>

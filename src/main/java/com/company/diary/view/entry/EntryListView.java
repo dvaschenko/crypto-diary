@@ -4,6 +4,10 @@ import com.company.diary.entity.Block;
 import com.company.diary.entity.Entry;
 import com.company.diary.entry.EntrySearchService;
 import com.company.diary.view.main.MainView;
+import com.company.diary.view.practice.PracticeLibraryView;
+import com.vaadin.flow.component.ClickEvent;
+import io.jmix.flowui.ViewNavigators;
+import io.jmix.flowui.kit.component.button.JmixButton;
 import com.vaadin.flow.component.AbstractField;
 import com.vaadin.flow.data.renderer.Renderer;
 import com.vaadin.flow.data.renderer.TextRenderer;
@@ -34,6 +38,13 @@ public class EntryListView extends StandardListView<Entry> {
 
     @Autowired
     private EntrySearchService searchService;
+    @Autowired
+    private ViewNavigators viewNavigators;
+
+    @Subscribe(id = "newPracticeButton", subject = "clickListener")
+    public void onNewPracticeButtonClick(final ClickEvent<JmixButton> event) {
+        viewNavigators.view(this, PracticeLibraryView.class).navigate();
+    }
 
     @Subscribe("searchField")
     public void onSearchFieldValueChange(
