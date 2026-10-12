@@ -51,6 +51,10 @@ public class Entry {
     @Column(name = "KIND", nullable = false)
     private String kind = EntryKind.FREE.getId();
 
+    @JoinColumn(name = "TEMPLATE_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private PracticeTemplate template;
+
     @OnDelete(DeletePolicy.CASCADE)
     @Composition
     @OrderBy("position")
@@ -119,6 +123,14 @@ public class Entry {
 
     public void setKind(final EntryKind kind) {
         this.kind = kind == null ? null : kind.getId();
+    }
+
+    public PracticeTemplate getTemplate() {
+        return template;
+    }
+
+    public void setTemplate(final PracticeTemplate template) {
+        this.template = template;
     }
 
     public List<Block> getBlocks() {

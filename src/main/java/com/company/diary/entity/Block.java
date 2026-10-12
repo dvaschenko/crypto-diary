@@ -37,6 +37,13 @@ public class Block {
     @Column(name = "TYPE_", nullable = false)
     private String type = BlockType.PARAGRAPH.getId();
 
+    @Column(name = "ROW_INDEX")
+    private Integer rowIndex;
+
+    @JoinColumn(name = "COLUMN_ID")
+    @ManyToOne(fetch = FetchType.LAZY)
+    private PracticeColumn column;
+
     @EmbeddedParameters(nullAllowed = false)
     @Embedded
     @AttributeOverrides({
@@ -86,6 +93,22 @@ public class Block {
 
     public void setType(final BlockType type) {
         this.type = type == null ? null : type.getId();
+    }
+
+    public Integer getRowIndex() {
+        return rowIndex;
+    }
+
+    public void setRowIndex(final Integer rowIndex) {
+        this.rowIndex = rowIndex;
+    }
+
+    public PracticeColumn getColumn() {
+        return column;
+    }
+
+    public void setColumn(final PracticeColumn column) {
+        this.column = column;
     }
 
     public SecretText getContent() {

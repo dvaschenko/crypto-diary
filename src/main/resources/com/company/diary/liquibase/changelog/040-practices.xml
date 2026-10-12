@@ -1,0 +1,172 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/company/diary/liquibase/changelog/040-practices.xml">
+
+    <changeSet id="1" author="diary">
+        <createTable tableName="PRACTICE_TEMPLATE">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="OWNER_ID" type="UUID"/>
+            <column name="BUILT_IN" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="CODE" type="VARCHAR(64)"/>
+            <column name="NAME" type="VARCHAR(255)"/>
+            <column name="DESCRIPTION" type="TEXT"/>
+            <column name="SHARED" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="ROW_COUNT" type="INT"/>
+            <column name="ARCHIVED" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="CREATED_DATE" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="PRACTICE_TEMPLATE" baseColumnNames="OWNER_ID"
+                                 constraintName="FK_PRACTICE_TEMPLATE_ON_OWNER" referencedTableName="USER_"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <createIndex tableName="PRACTICE_TEMPLATE" indexName="IDX_PRACTICE_TEMPLATE_OWNER">
+            <column name="OWNER_ID"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE PRACTICE_TEMPLATE ADD CONSTRAINT CK_PRACTICE_TEMPLATE_BUILTIN CHECK (
+                (BUILT_IN AND OWNER_ID IS NULL AND CODE IS NOT NULL)
+                OR (NOT BUILT_IN AND OWNER_ID IS NOT NULL)
+            );
+            ALTER TABLE PRACTICE_TEMPLATE ADD CONSTRAINT CK_PRACTICE_TEMPLATE_ROWS CHECK (ROW_COUNT IS NULL OR ROW_COUNT > 0)
+        </sql>
+
+        <createTable tableName="PRACTICE_COLUMN">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="TEMPLATE_ID" type="UUID"><constraints nullable="false"/></column>
+            <column name="POSITION_" type="INT"><constraints nullable="false"/></column>
+            <column name="CODE" type="VARCHAR(64)"/>
+            <column name="TITLE" type="VARCHAR(255)"/>
+            <column name="HINT" type="VARCHAR(255)"/>
+            <column name="ARCHIVED" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="PRACTICE_COLUMN" baseColumnNames="TEMPLATE_ID"
+                                 constraintName="FK_PRACTICE_COLUMN_ON_TEMPLATE" referencedTableName="PRACTICE_TEMPLATE"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <createIndex tableName="PRACTICE_COLUMN" indexName="IDX_PRACTICE_COLUMN_TEMPLATE">
+            <column name="TEMPLATE_ID"/>
+        </createIndex>
+
+        <addColumn tableName="ENTRY">
+            <column name="TEMPLATE_ID" type="UUID"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="ENTRY" baseColumnNames="TEMPLATE_ID"
+                                 constraintName="FK_ENTRY_ON_TEMPLATE" referencedTableName="PRACTICE_TEMPLATE"
+                                 referencedColumnNames="ID"/>
+        <addColumn tableName="BLOCK">
+            <column name="ROW_INDEX" type="INT"/>
+            <column name="COLUMN_ID" type="UUID"/>
+        </addColumn>
+        <addForeignKeyConstraint baseTableName="BLOCK" baseColumnNames="COLUMN_ID"
+                                 constraintName="FK_BLOCK_ON_COLUMN" referencedTableName="PRACTICE_COLUMN"
+                                 referencedColumnNames="ID"/>
+    </changeSet>
+
+    <!-- Built-in practices. Names and column titles come from messages by code. -->
+    <changeSet id="2" author="diary">
+        <insert tableName="PRACTICE_TEMPLATE">
+            <column name="ID" value="7b0e2c4a-1111-4a00-9000-000000000001"/>
+            <column name="VERSION" value="1"/>
+            <column name="BUILT_IN" valueBoolean="true"/>
+            <column name="CODE" value="warmup"/>
+            <column name="SHARED" valueBoolean="false"/>
+            <column name="ROW_COUNT" valueNumeric="30"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_TEMPLATE">
+            <column name="ID" value="7b0e2c4a-1111-4a00-9000-000000000002"/>
+            <column name="VERSION" value="1"/>
+            <column name="BUILT_IN" valueBoolean="true"/>
+            <column name="CODE" value="morning-pages"/>
+            <column name="SHARED" valueBoolean="false"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_TEMPLATE">
+            <column name="ID" value="7b0e2c4a-1111-4a00-9000-000000000003"/>
+            <column name="VERSION" value="1"/>
+            <column name="BUILT_IN" valueBoolean="true"/>
+            <column name="CODE" value="gratitude"/>
+            <column name="SHARED" valueBoolean="false"/>
+            <column name="ROW_COUNT" valueNumeric="3"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_TEMPLATE">
+            <column name="ID" value="7b0e2c4a-1111-4a00-9000-000000000004"/>
+            <column name="VERSION" value="1"/>
+            <column name="BUILT_IN" valueBoolean="true"/>
+            <column name="CODE" value="life-wheel"/>
+            <column name="SHARED" valueBoolean="false"/>
+            <column name="ROW_COUNT" valueNumeric="8"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000101"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000001"/>
+            <column name="POSITION_" valueNumeric="0"/>
+            <column name="CODE" value="warmup.want"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000102"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000001"/>
+            <column name="POSITION_" valueNumeric="1"/>
+            <column name="CODE" value="warmup.become"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000103"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000001"/>
+            <column name="POSITION_" valueNumeric="2"/>
+            <column name="CODE" value="warmup.try"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000201"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000002"/>
+            <column name="POSITION_" valueNumeric="0"/>
+            <column name="CODE" value="morning-pages.thoughts"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000301"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000003"/>
+            <column name="POSITION_" valueNumeric="0"/>
+            <column name="CODE" value="gratitude.thanks"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000401"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000004"/>
+            <column name="POSITION_" valueNumeric="0"/>
+            <column name="CODE" value="life-wheel.area"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000402"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000004"/>
+            <column name="POSITION_" valueNumeric="1"/>
+            <column name="CODE" value="life-wheel.score"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+        <insert tableName="PRACTICE_COLUMN">
+            <column name="ID" value="7b0e2c4a-2222-4a00-9000-000000000403"/>
+            <column name="VERSION" value="1"/>
+            <column name="TEMPLATE_ID" value="7b0e2c4a-1111-4a00-9000-000000000004"/>
+            <column name="POSITION_" valueNumeric="2"/>
+            <column name="CODE" value="life-wheel.improve"/>
+            <column name="ARCHIVED" valueBoolean="false"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
