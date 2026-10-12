@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://EntryListView.title"
+      focusComponent="searchField">
+    <data>
+        <collection id="entriesDc" class="com.company.diary.entity.Entry">
+            <fetchPlan extends="_base">
+                <property name="blocks" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="entriesDl" readOnly="true"/>
+        </collection>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <layout>
+        <hbox id="buttonsPanel" width="100%">
+            <textField id="searchField" placeholder="msg://search" width="24em"
+                       clearButtonVisible="true" valueChangeMode="LAZY"/>
+            <button id="createButton" action="entriesDataGrid.createAction"/>
+            <button id="editButton" action="entriesDataGrid.editAction"/>
+            <button id="removeButton" action="entriesDataGrid.removeAction"/>
+        </hbox>
+        <dataGrid id="entriesDataGrid" width="100%" minHeight="20em" dataContainer="entriesDc">
+            <actions>
+                <action id="createAction" type="list_create"/>
+                <action id="editAction" type="list_edit"/>
+                <action id="removeAction" type="list_remove"/>
+            </actions>
+            <columns>
+                <column property="entryDate" width="10em" flexGrow="0"/>
+                <column property="title"/>
+                <column key="preview" header="msg://preview"/>
+            </columns>
+        </dataGrid>
+    </layout>
+</view>
