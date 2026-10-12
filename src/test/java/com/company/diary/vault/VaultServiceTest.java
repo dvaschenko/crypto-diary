@@ -86,6 +86,20 @@ class VaultServiceTest {
     }
 
     @Test
+    void unicodeNormalizationDoesNotChangeKey() {
+        as(() -> {
+            String nfc = java.text.Normalizer.normalize("мой ёжик", java.text.Normalizer.Form.NFC);
+            String nfd = java.text.Normalizer.normalize("мой ёжик", java.text.Normalizer.Form.NFD);
+            assertThat(nfc).isNotEqualTo(nfd);
+            vaultService.setup(nfc.toCharArray());
+            vaultService.lock();
+            vaultService.unlock(nfd.toCharArray());
+            assertThat(vaultService.isUnlocked()).isTrue();
+            return null;
+        });
+    }
+
+    @Test
     void wrongPasswordRejected() {
         as(() -> {
             vaultService.setup("right".toCharArray());

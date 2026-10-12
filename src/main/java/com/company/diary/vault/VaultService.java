@@ -12,7 +12,9 @@ import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.security.CurrentAuthentication;
 import org.springframework.stereotype.Service;
 
+import java.nio.CharBuffer;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -203,7 +205,7 @@ public class VaultService {
 
     private void wrap(final UserVault vault, final byte[] dataKey, final char[] password, final ArgonParams params) {
         byte[] salt = crypto.randomBytes(16);
-        byte[] kek = crypto.deriveKey(password, salt, params);
+        byte[] kek = derive(password, salt, params);
         try {
             Sealed sealed = crypto.encrypt(kek, dataKey, wrapAad(vault.getUser()));
             vault.setSalt(salt);
@@ -220,7 +222,7 @@ public class VaultService {
     private byte[] unwrap(final UserVault vault, final char[] password) {
         ArgonParams params = new ArgonParams(vault.getArgonMemoryKib(), vault.getArgonIterations(),
                 vault.getArgonParallelism());
-        byte[] kek = crypto.deriveKey(password, vault.getSalt(), params);
+        byte[] kek = derive(password, vault.getSalt(), params);
         try {
             return crypto.decrypt(kek, new Sealed(vault.getWrappedKey(), vault.getWrapNonce()),
                     wrapAad(vault.getUser()));
@@ -228,6 +230,19 @@ public class VaultService {
             throw new WrongVaultPasswordException();
         } finally {
             Arrays.fill(kek, (byte) 0);
+        }
+    }
+
+    /**
+     * Derives the key from the NFC-normalized password, so the same password typed
+     * on different devices or keyboards always yields the same key.
+     */
+    private byte[] derive(final char[] password, final byte[] salt, final ArgonParams params) {
+        char[] normalized = Normalizer.normalize(CharBuffer.wrap(password), Normalizer.Form.NFC).toCharArray();
+        try {
+            return crypto.deriveKey(normalized, salt, params);
+        } finally {
+            Arrays.fill(normalized, '\0');
         }
     }
 
