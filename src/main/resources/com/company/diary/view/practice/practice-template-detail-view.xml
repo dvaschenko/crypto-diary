@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<view xmlns="http://jmix.io/schema/flowui/view"
+      title="msg://PracticeTemplateDetailView.title"
+      focusComponent="nameField">
+    <data>
+        <instance id="templateDc" class="com.company.diary.entity.PracticeTemplate">
+            <fetchPlan extends="_base">
+                <property name="columns" fetchPlan="_base"/>
+            </fetchPlan>
+            <loader id="templateDl"/>
+            <collection id="columnsDc" property="columns"/>
+        </instance>
+    </data>
+    <facets>
+        <dataLoadCoordinator auto="true"/>
+    </facets>
+    <actions>
+        <action id="saveAction" type="detail_saveClose"/>
+        <action id="closeAction" type="detail_close"/>
+    </actions>
+    <layout>
+        <formLayout id="form" dataContainer="templateDc">
+            <textField id="nameField" property="name"/>
+            <integerField id="rowCountField" property="rowCount" helperText="msg://rowCount.hint"/>
+            <textArea id="descriptionField" property="description" colspan="2"/>
+            <!-- a boolean column is NOT NULL, but "no" is a valid answer -->
+            <checkbox id="sharedField" property="shared" required="false" helperText="msg://shared.hint"/>
+        </formLayout>
+        <h4 text="msg://columns"/>
+        <vbox id="columnsBox" padding="false" width="100%"/>
+        <hbox id="detailActions">
+            <button id="addColumnButton" text="msg://addColumn" icon="PLUS"/>
+            <button id="saveAndCloseButton" action="saveAction"/>
+            <button id="closeButton" action="closeAction"/>
+        </hbox>
+    </layout>
+</view>
