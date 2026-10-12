@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/company/diary/liquibase/changelog/020-diary-entries.xml">
+
+    <changeSet id="1" author="diary">
+        <createTable tableName="ENTRY">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="OWNER_ID" type="UUID"><constraints nullable="false"/></column>
+            <column name="ENTRY_DATE" type="DATE"><constraints nullable="false"/></column>
+            <column name="TITLE" type="VARCHAR(255)"/>
+            <column name="KIND" type="VARCHAR(32)"><constraints nullable="false"/></column>
+            <column name="CREATED_DATE" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="LAST_MODIFIED_DATE" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="DELETED_DATE" type="TIMESTAMP WITH TIME ZONE"/>
+            <column name="DELETED_BY" type="VARCHAR(255)"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="ENTRY" baseColumnNames="OWNER_ID"
+                                 constraintName="FK_ENTRY_ON_OWNER" referencedTableName="USER_"
+                                 referencedColumnNames="ID"/>
+        <createIndex tableName="ENTRY" indexName="IDX_ENTRY_OWNER_DATE">
+            <column name="OWNER_ID"/>
+            <column name="ENTRY_DATE"/>
+        </createIndex>
+    </changeSet>
+
+    <changeSet id="2" author="diary">
+        <createTable tableName="BLOCK">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="ENTRY_ID" type="UUID"><constraints nullable="false"/></column>
+            <column name="POSITION_" type="INT"><constraints nullable="false"/></column>
+            <column name="TYPE_" type="VARCHAR(32)"><constraints nullable="false"/></column>
+            <column name="CONTENT_LOCKED" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="CONTENT_PLAIN" type="TEXT"/>
+            <column name="CONTENT_CIPHER" type="BYTEA"/>
+            <column name="CONTENT_NONCE" type="BYTEA"/>
+            <column name="CONTENT_LOST" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="BLOCK" baseColumnNames="ENTRY_ID"
+                                 constraintName="FK_BLOCK_ON_ENTRY" referencedTableName="ENTRY"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <createIndex tableName="BLOCK" indexName="IDX_BLOCK_ENTRY">
+            <column name="ENTRY_ID"/>
+        </createIndex>
+        <sql>
+            ALTER TABLE BLOCK ADD CONSTRAINT CK_BLOCK_SECRET CHECK (
+                CONTENT_LOST
+                OR (CONTENT_LOCKED AND CONTENT_PLAIN IS NULL AND CONTENT_CIPHER IS NOT NULL AND CONTENT_NONCE IS NOT NULL)
+                OR (NOT CONTENT_LOCKED AND CONTENT_CIPHER IS NULL AND CONTENT_NONCE IS NULL)
+            )
+        </sql>
+    </changeSet>
+
+    <changeSet id="3" author="diary">
+        <createTable tableName="USER_VAULT">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="USER_ID" type="UUID"><constraints nullable="false" unique="true" uniqueConstraintName="IDX_USER_VAULT_USER"/></column>
+            <column name="WRAPPED_KEY" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="WRAP_NONCE" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="SALT" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="ARGON_MEMORY_KIB" type="INT"><constraints nullable="false"/></column>
+            <column name="ARGON_ITERATIONS" type="INT"><constraints nullable="false"/></column>
+            <column name="ARGON_PARALLELISM" type="INT"><constraints nullable="false"/></column>
+            <column name="KEY_VERSION" type="INT"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="USER_VAULT" baseColumnNames="USER_ID"
+                                 constraintName="FK_USER_VAULT_ON_USER" referencedTableName="USER_"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+    </changeSet>
+
+</databaseChangeLog>
