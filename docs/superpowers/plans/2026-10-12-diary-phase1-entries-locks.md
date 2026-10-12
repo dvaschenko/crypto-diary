@@ -42,7 +42,7 @@
 
 ```
 build.gradle                                    — зависимости: postgresql, bcprov, testcontainers, translations-ru
-docker-compose.yml                              — Postgres для разработки (порт 5433)
+docker-compose.yml                              — Postgres для разработки (порт 5434)
 src/main/resources/application.properties      — datasource Postgres, локали ru,en, diary.vault.*
 src/test/resources/application-test.properties — jdbc:tc:postgresql, облегчённый Argon2
 src/main/java/com/company/diary/
