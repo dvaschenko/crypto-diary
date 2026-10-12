@@ -19,8 +19,9 @@ class VaultLockersTest {
 
     private final MutableClock clock = new MutableClock(Instant.parse("2026-10-12T10:00:00Z"));
     private final VaultKeyStore store = new VaultKeyStore(clock);
+    private final java.util.List<Object> published = new java.util.ArrayList<>();
     private final VaultLockers lockers = new VaultLockers(store,
-            new VaultProperties(Duration.ofMinutes(15), 0, 0, 0));
+            new VaultProperties(Duration.ofMinutes(15), 0, 0, 0), published::add);
 
     @Test
     void scheduledRunLocksIdleKeys() {
@@ -29,6 +30,8 @@ class VaultLockersTest {
         clock.advance(Duration.ofMinutes(16));
         lockers.lockIdleVaults();
         assertThat(store.contains(id)).isFalse();
+        assertThat(published).singleElement().isInstanceOfSatisfying(VaultStateChangedEvent.class,
+                e -> assertThat(e.isLocked()).isTrue());
     }
 
     @Test

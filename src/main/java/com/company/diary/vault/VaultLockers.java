@@ -1,6 +1,7 @@
 package com.company.diary.vault;
 
 import com.company.diary.entity.User;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.event.EventListener;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.security.core.context.SecurityContext;
@@ -15,15 +16,19 @@ public class VaultLockers {
 
     private final VaultKeyStore keyStore;
     private final VaultProperties properties;
+    private final ApplicationEventPublisher events;
 
-    public VaultLockers(final VaultKeyStore keyStore, final VaultProperties properties) {
+    public VaultLockers(final VaultKeyStore keyStore, final VaultProperties properties,
+                        final ApplicationEventPublisher events) {
         this.keyStore = keyStore;
         this.properties = properties;
+        this.events = events;
     }
 
     @Scheduled(fixedDelay = 60_000)
     public void lockIdleVaults() {
-        keyStore.lockIdle(properties.idleTimeout());
+        keyStore.lockIdle(properties.idleTimeout())
+                .forEach(userId -> events.publishEvent(new VaultStateChangedEvent(this, userId, true)));
     }
 
     @EventListener
@@ -31,7 +36,9 @@ public class VaultLockers {
         for (SecurityContext context : event.getSecurityContexts()) {
             if (context.getAuthentication() != null
                     && context.getAuthentication().getPrincipal() instanceof User user) {
-                keyStore.remove(user.getId());
+                if (keyStore.remove(user.getId())) {
+                    events.publishEvent(new VaultStateChangedEvent(this, user.getId(), true));
+                }
             }
         }
     }

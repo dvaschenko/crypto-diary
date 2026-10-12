@@ -4,6 +4,10 @@ import com.company.diary.DiaryApplication;
 import com.company.diary.entity.Block;
 import com.company.diary.entity.Entry;
 import com.company.diary.vault.VaultService;
+import com.company.diary.vault.VaultUiEvent;
+import com.company.diary.entity.User;
+import io.jmix.core.security.CurrentAuthentication;
+import io.jmix.flowui.kit.component.button.JmixButton;
 import com.company.diary.view.entry.EntryDetailView;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.button.Button;
@@ -41,6 +45,8 @@ class EntryDetailViewUiTest {
     JdbcTemplate jdbc;
     @Autowired
     SystemAuthenticator authenticator;
+    @Autowired
+    CurrentAuthentication currentAuthentication;
 
     Entry entry;
 
@@ -115,5 +121,65 @@ class EntryDetailViewUiTest {
         view.saveNow();
         Block saved = dataManager.load(Block.class).query("e.entry.id = ?1", entry.getId()).one();
         assertThat(vaultService.reveal(saved.getContent(), vaultService.blockAad(saved))).isEqualTo("новый текст");
+    }
+
+    private java.util.UUID me() {
+        return ((User) currentAuthentication.getUser()).getId();
+    }
+
+    @Test
+    void autoLockHidesRevealedText() {
+        vaultService.unlock("pw".toCharArray());
+        EntryDetailView view = open();
+        Button reveal = UiTestUtils.getComponent(view, "block-0-reveal");
+        reveal.click();
+
+        vaultService.lock();
+        view.onVaultUiEvent(new VaultUiEvent(this, me(), true));
+
+        Component hidden = UiTestUtils.getComponent(view, "block-0-hidden");
+        TextArea text = UiTestUtils.getComponent(view, "block-0-text");
+        assertThat(hidden.isVisible()).isTrue();
+        assertThat(text.isVisible()).isFalse();
+        assertThat(text.getValue()).doesNotContain("скрытый");
+    }
+
+    @Test
+    void saveAndCloseWithPendingLockedEditWaitsForPassword() {
+        vaultService.unlock("pw".toCharArray());
+        EntryDetailView view = open();
+        Button reveal = UiTestUtils.getComponent(view, "block-0-reveal");
+        reveal.click();
+        TextArea text = UiTestUtils.getComponent(view, "block-0-text");
+        vaultService.lock();
+        text.setValue("правка без пароля");
+
+        assertThat(view.hasUnsavedChanges()).isTrue();
+        JmixButton saveAndClose = UiTestUtils.getComponent(view, "saveAndCloseButton");
+        saveAndClose.click();
+        assertThat((Object) UiTestUtils.getCurrentView()).isSameAs(view);
+
+        vaultService.unlock("pw".toCharArray());
+        saveAndClose.click();
+        Block saved = dataManager.load(Block.class).query("e.entry.id = ?1", entry.getId()).one();
+        assertThat(vaultService.reveal(saved.getContent(), vaultService.blockAad(saved)))
+                .isEqualTo("правка без пароля");
+    }
+
+    @Test
+    void autosaveShowsNoNotification() {
+        EntryDetailView view = open();
+        assertThat(view.isShowSaveNotification()).isFalse();
+    }
+
+    @Test
+    void deletingNonEmptyBlockAsksFirst() {
+        EntryDetailView view = open();
+        Button delete = UiTestUtils.getComponent(view, "block-0-delete");
+        delete.click();
+
+        assertThat(jdbc.queryForObject("select count(*) from BLOCK where ENTRY_ID = ?", Integer.class,
+                entry.getId())).isEqualTo(1);
+        assertThat((Object) UiTestUtils.getComponent(view, "block-0-hidden")).isNotNull();
     }
 }

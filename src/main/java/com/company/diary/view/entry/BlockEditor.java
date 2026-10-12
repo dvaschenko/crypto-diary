@@ -36,6 +36,7 @@ public class BlockEditor extends HorizontalLayout {
     private final Span hidden = new Span();
     private final Button reveal = new Button();
     private final Button lock = new Button();
+    private final Button delete;
     private boolean revealed;
     private boolean settingValue;
 
@@ -59,7 +60,7 @@ public class BlockEditor extends HorizontalLayout {
 
         Button up = new Button(VaadinIcon.ARROW_UP.create(), e -> callbacks.move(this, -1));
         Button down = new Button(VaadinIcon.ARROW_DOWN.create(), e -> callbacks.move(this, 1));
-        Button delete = new Button(VaadinIcon.TRASH.create(), e -> callbacks.remove(this));
+        delete = new Button(VaadinIcon.TRASH.create(), e -> callbacks.remove(this));
         for (Button b : new Button[]{up, down, delete}) {
             b.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         }
@@ -97,6 +98,7 @@ public class BlockEditor extends HorizontalLayout {
         hidden.setId("block-" + p + "-hidden");
         reveal.setId("block-" + p + "-reveal");
         lock.setId("block-" + p + "-lock");
+        delete.setId("block-" + p + "-delete");
     }
 
     private void refresh() {

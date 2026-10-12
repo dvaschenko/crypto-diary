@@ -6,6 +6,8 @@ import com.company.diary.entity.Entry;
 import com.company.diary.entity.EntryKind;
 import com.company.diary.vault.VaultLockedException;
 import com.company.diary.vault.VaultService;
+import com.company.diary.vault.VaultUiEvent;
+import org.springframework.context.event.EventListener;
 import com.company.diary.view.main.MainView;
 import com.company.diary.view.vault.VaultDialogs;
 import com.vaadin.flow.component.ClickEvent;
@@ -15,6 +17,8 @@ import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.html.Span;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
 import com.vaadin.flow.router.Route;
+import io.jmix.flowui.Dialogs;
+import io.jmix.flowui.action.DialogAction;
 import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.model.CollectionContainer;
 import io.jmix.flowui.model.DataContext;
@@ -50,12 +54,20 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     private VaultService vaultService;
     @Autowired
     private VaultDialogs vaultDialogs;
+    @Autowired
+    private Dialogs dialogs;
 
     private final List<BlockEditor> editors = new ArrayList<>();
     /** Plaintext of locked blocks as last sealed, by block id. */
     private final Map<UUID, String> sealedText = new HashMap<>();
     /** Locked-block edits not yet sealed (e.g. the vault was closed), by block id. */
     private final Map<UUID, String> pending = new HashMap<>();
+
+    @Subscribe
+    public void onInit(final InitEvent event) {
+        // autosave reports in saveStatus instead of a toast every few seconds
+        setShowSaveNotification(false);
+    }
 
     @Subscribe
     public void onInitEntity(final InitEntityEvent<Entry> event) {
@@ -103,7 +115,7 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
                     messageBundle.getMessage("block.lost"), this);
             String known = pending.containsKey(block.getId()) ? pending.get(block.getId())
                     : sealedText.get(block.getId());
-            if (known != null) {
+            if (known != null && vaultService.isUnlocked()) {
                 editor.showRevealed(known);
             }
             editors.add(editor);
@@ -186,6 +198,22 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     @Override
     public void remove(final BlockEditor editor) {
         Block block = editor.getBlock();
+        boolean empty = !Boolean.TRUE.equals(block.getContent().getLocked()) && editor.getText().isBlank();
+        if (empty) {
+            removeBlock(editor);
+            return;
+        }
+        dialogs.createOptionDialog()
+                .withHeader(messageBundle.getMessage("block.deleteHeader"))
+                .withText(messageBundle.getMessage("block.deleteText"))
+                .withActions(
+                        new DialogAction(DialogAction.Type.YES).withHandler(e -> removeBlock(editor)),
+                        new DialogAction(DialogAction.Type.NO))
+                .open();
+    }
+
+    private void removeBlock(final BlockEditor editor) {
+        Block block = editor.getBlock();
         blocksDc.getMutableItems().remove(block);
         dataContext.remove(block);
         List<Block> sorted = sortedBlocks();
@@ -199,16 +227,53 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     }
 
     /**
+     * The vault was closed (idle, header button, session end): hide decrypted text again.
+     * Pending edits stay in memory and are sealed after the next unlock.
+     */
+    @EventListener
+    public void onVaultUiEvent(final VaultUiEvent event) {
+        if (event.isLocked()) {
+            sealedText.clear();
+            rebuildEditors();
+        }
+    }
+
+    @Override
+    public boolean hasUnsavedChanges() {
+        return super.hasUnsavedChanges() || !pending.isEmpty();
+    }
+
+    @Subscribe
+    public void onBeforeSave(final BeforeSaveEvent event) {
+        if (pending.isEmpty()) {
+            return;
+        }
+        if (vaultService.isUnlocked()) {
+            sealPending();
+        } else {
+            event.preventSave();
+            vaultDialogs.ensureUnlocked(() -> {
+                sealPending();
+                event.resume();
+            });
+        }
+    }
+
+    private void sealPending() {
+        for (Map.Entry<UUID, String> e : new ArrayList<>(pending.entrySet())) {
+            Block block = blocksDc.getItem(e.getKey());
+            vaultService.seal(block.getContent(), e.getValue(), vaultService.blockAad(block));
+            sealedText.put(e.getKey(), e.getValue());
+            pending.remove(e.getKey());
+        }
+    }
+
+    /**
      * Seals pending locked edits and saves the entry. Public for UI tests.
      */
     public void saveNow() {
         try {
-            for (Map.Entry<UUID, String> e : new ArrayList<>(pending.entrySet())) {
-                Block block = blocksDc.getItem(e.getKey());
-                vaultService.seal(block.getContent(), e.getValue(), vaultService.blockAad(block));
-                sealedText.put(e.getKey(), e.getValue());
-                pending.remove(e.getKey());
-            }
+            sealPending();
             dataContext.save();
             if (vaultService.isUnlocked()) {
                 vaultService.touch();

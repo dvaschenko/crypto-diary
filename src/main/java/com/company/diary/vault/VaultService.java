@@ -10,6 +10,7 @@ import com.company.diary.entity.User;
 import com.company.diary.entity.UserVault;
 import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.security.CurrentAuthentication;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 
 import java.nio.CharBuffer;
@@ -44,18 +45,21 @@ public class VaultService {
     private final CurrentAuthentication currentAuthentication;
     private final VaultProperties properties;
     private final Clock clock;
+    private final ApplicationEventPublisher events;
     private final Map<UUID, Failures> failures = new ConcurrentHashMap<>();
 
     public VaultService(final CryptoService crypto, final VaultKeyStore keyStore,
                         final UnconstrainedDataManager dataManager,
                         final CurrentAuthentication currentAuthentication,
-                        final VaultProperties properties, final Clock clock) {
+                        final VaultProperties properties, final Clock clock,
+                        final ApplicationEventPublisher events) {
         this.crypto = crypto;
         this.keyStore = keyStore;
         this.dataManager = dataManager;
         this.currentAuthentication = currentAuthentication;
         this.properties = properties;
         this.clock = clock;
+        this.events = events;
     }
 
     public boolean hasVault() {
@@ -74,6 +78,7 @@ public class VaultService {
             wrap(vault, dataKey, password, properties.argonParams());
             dataManager.save(vault);
             keyStore.put(user.getId(), dataKey);
+            publish(user.getId(), false);
         } finally {
             Arrays.fill(dataKey, (byte) 0);
             Arrays.fill(password, '\0');
@@ -89,6 +94,7 @@ public class VaultService {
             keyStore.put(userId, dataKey);
             Arrays.fill(dataKey, (byte) 0);
             failures.remove(userId);
+            publish(userId, false);
         } catch (WrongVaultPasswordException e) {
             registerFailure(userId);
             throw e;
@@ -98,7 +104,10 @@ public class VaultService {
     }
 
     public void lock() {
-        keyStore.remove(currentUser().getId());
+        UUID userId = currentUser().getId();
+        if (keyStore.remove(userId)) {
+            publish(userId, true);
+        }
     }
 
     public boolean isUnlocked() {
@@ -150,8 +159,10 @@ public class VaultService {
                     dataManager.save(block);
                 });
         loadVault().ifPresent(dataManager::remove);
-        keyStore.remove(user.getId());
         failures.remove(user.getId());
+        if (keyStore.remove(user.getId())) {
+            publish(user.getId(), true);
+        }
     }
 
     /**
@@ -197,6 +208,10 @@ public class VaultService {
     public String blockAad(final Block block) {
         int keyVersion = loadVault().map(UserVault::getKeyVersion).orElse(1);
         return "Block:" + block.getId() + ":" + keyVersion;
+    }
+
+    private void publish(final UUID userId, final boolean locked) {
+        events.publishEvent(new VaultStateChangedEvent(this, userId, locked));
     }
 
     private byte[] requireKey() {

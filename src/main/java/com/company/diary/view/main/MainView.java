@@ -2,9 +2,10 @@ package com.company.diary.view.main;
 
 import com.company.diary.entity.User;
 import com.company.diary.vault.VaultService;
+import com.company.diary.vault.VaultUiEvent;
+import org.springframework.context.event.EventListener;
 import com.company.diary.view.vault.VaultDialogs;
 import com.vaadin.flow.component.ClickEvent;
-import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.view.Subscribe;
@@ -48,19 +49,20 @@ public class MainView extends StandardMainView {
     @Subscribe
     public void onReady(final ReadyEvent event) {
         refreshVaultButton();
-        UI ui = UI.getCurrent();
-        ui.setPollInterval(30_000);
-        ui.addPollListener(e -> refreshVaultButton());
     }
 
     @Subscribe(id = "vaultButton", subject = "clickListener")
     public void onVaultButtonClick(final ClickEvent<JmixButton> event) {
         if (vaultService.isUnlocked()) {
             vaultService.lock();
-            UI.getCurrent().getPage().reload();
         } else {
-            vaultDialogs.ensureUnlocked(() -> UI.getCurrent().getPage().reload());
+            vaultDialogs.ensureUnlocked(this::refreshVaultButton);
         }
+    }
+
+    @EventListener
+    public void onVaultUiEvent(final VaultUiEvent event) {
+        refreshVaultButton();
     }
 
     private void refreshVaultButton() {
