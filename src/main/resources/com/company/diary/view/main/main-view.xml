@@ -12,6 +12,8 @@
                               ariaLabel="msg://drawerToggle.ariaLabel"/>
                 <h1 id="viewTitle" classNames="jmix-main-view-title"/>
 
+                <button id="vaultButton" themeNames="tertiary icon"/>
+
                 <userMenu id="userMenu"
                           themeNames="tertiary" classNames="jmix-main-view-user-menu">
                     <items>

@@ -1,6 +1,14 @@
 package com.company.diary.view.main;
 
 import com.company.diary.entity.User;
+import com.company.diary.vault.VaultService;
+import com.company.diary.view.vault.VaultDialogs;
+import com.vaadin.flow.component.ClickEvent;
+import com.vaadin.flow.component.UI;
+import com.vaadin.flow.component.icon.VaadinIcon;
+import io.jmix.flowui.kit.component.button.JmixButton;
+import io.jmix.flowui.view.Subscribe;
+import io.jmix.flowui.view.ViewComponent;
 import com.google.common.base.Strings;
 import com.vaadin.flow.component.Component;
 import com.vaadin.flow.component.avatar.Avatar;
@@ -29,6 +37,37 @@ public class MainView extends StandardMainView {
     private UiComponents uiComponents;
     @Autowired
     private CurrentUserSubstitution currentUserSubstitution;
+    @Autowired
+    private VaultService vaultService;
+    @Autowired
+    private VaultDialogs vaultDialogs;
+
+    @ViewComponent
+    private JmixButton vaultButton;
+
+    @Subscribe
+    public void onReady(final ReadyEvent event) {
+        refreshVaultButton();
+        UI ui = UI.getCurrent();
+        ui.setPollInterval(30_000);
+        ui.addPollListener(e -> refreshVaultButton());
+    }
+
+    @Subscribe(id = "vaultButton", subject = "clickListener")
+    public void onVaultButtonClick(final ClickEvent<JmixButton> event) {
+        if (vaultService.isUnlocked()) {
+            vaultService.lock();
+            UI.getCurrent().getPage().reload();
+        } else {
+            vaultDialogs.ensureUnlocked(() -> UI.getCurrent().getPage().reload());
+        }
+    }
+
+    private void refreshVaultButton() {
+        boolean unlocked = vaultService.isUnlocked();
+        vaultButton.setIcon(unlocked ? VaadinIcon.UNLOCK.create() : VaadinIcon.LOCK.create());
+        vaultButton.setTooltipText(messages.getMessage(getClass(), unlocked ? "vault.unlocked" : "vault.locked"));
+    }
 
     @Install(to = "userMenu", subject = "buttonRenderer")
     private Component userMenuButtonRenderer(final UserDetails userDetails) {
