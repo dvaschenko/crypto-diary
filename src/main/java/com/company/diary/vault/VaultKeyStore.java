@@ -6,8 +6,10 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -29,15 +31,23 @@ public class VaultKeyStore {
     }
 
     public void put(final UUID userId, final byte[] key) {
-        Slot old = slots.put(userId, new Slot(key.clone(), clock.instant()));
-        if (old != null) {
-            Arrays.fill(old.key(), (byte) 0);
-        }
+        byte[] copy = key.clone();
+        slots.compute(userId, (id, old) -> {
+            if (old != null) {
+                wipe(old);
+            }
+            return new Slot(copy, clock.instant());
+        });
     }
 
+    /** Returns a copy of the key, taken atomically with respect to wiping. */
     public Optional<byte[]> get(final UUID userId) {
-        Slot slot = slots.computeIfPresent(userId, (id, s) -> new Slot(s.key(), clock.instant()));
-        return slot == null ? Optional.empty() : Optional.of(slot.key().clone());
+        byte[][] copy = new byte[1][];
+        slots.computeIfPresent(userId, (id, s) -> {
+            copy[0] = s.key().clone();
+            return new Slot(s.key(), clock.instant());
+        });
+        return Optional.ofNullable(copy[0]);
     }
 
     public void touch(final UUID userId) {
@@ -48,19 +58,35 @@ public class VaultKeyStore {
         return slots.containsKey(userId);
     }
 
-    public void remove(final UUID userId) {
-        Slot slot = slots.remove(userId);
-        if (slot != null) {
-            Arrays.fill(slot.key(), (byte) 0);
-        }
+    /** Wipes and removes the key; returns whether there was one. */
+    public boolean remove(final UUID userId) {
+        boolean[] removed = new boolean[1];
+        slots.computeIfPresent(userId, (id, s) -> {
+            wipe(s);
+            removed[0] = true;
+            return null;
+        });
+        return removed[0];
     }
 
-    public void lockIdle(final Duration timeout) {
+    /** Removes keys idle longer than {@code timeout}; returns the users whose vault got locked. */
+    public Set<UUID> lockIdle(final Duration timeout) {
         Instant threshold = clock.instant().minus(timeout);
-        slots.forEach((userId, slot) -> {
-            if (slot.lastUsed().isBefore(threshold)) {
-                remove(userId);
-            }
-        });
+        Set<UUID> locked = new HashSet<>();
+        for (UUID userId : slots.keySet()) {
+            slots.computeIfPresent(userId, (id, s) -> {
+                if (s.lastUsed().isBefore(threshold)) {
+                    wipe(s);
+                    locked.add(id);
+                    return null;
+                }
+                return s;
+            });
+        }
+        return locked;
+    }
+
+    private static void wipe(final Slot slot) {
+        Arrays.fill(slot.key(), (byte) 0);
     }
 }
