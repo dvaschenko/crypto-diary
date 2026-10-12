@@ -140,4 +140,40 @@ class PracticeSecurityTest {
         assertThat(authenticator.withUser(bob, () -> dataManager.load(PracticeColumn.class)
                 .query("e.template.id = ?1", shared).list())).hasSize(1);
     }
+
+    @Test
+    void cannotAttachInvisibleTemplateToOwnEntry() {
+        UUID priv = template(alice, "private", false);
+        PracticeTemplate foreign = authenticator.withSystem(() -> unconstrained.load(PracticeTemplate.class)
+                .id(priv).one());
+        assertThatThrownBy(() -> authenticator.withUser(bob, () -> {
+            Entry e = dataManager.create(Entry.class);
+            e.setEntryDate(LocalDate.now());
+            e.setKind(EntryKind.PRACTICE);
+            e.setTemplate(foreign);
+            return dataManager.save(e);
+        }));
+        assertThat(visible(bob, priv)).isFalse();
+    }
+
+    @Test
+    void cannotUseColumnOfAnotherTemplate() {
+        UUID priv = template(alice, "private", false);
+        PracticeColumn foreignColumn = authenticator.withSystem(() -> unconstrained.load(PracticeColumn.class)
+                .query("e.template.id = ?1", priv).one());
+        PracticeTemplate warmup = authenticator.withSystem(() -> unconstrained.load(PracticeTemplate.class)
+                .query("e.code = 'warmup'").one());
+        assertThatThrownBy(() -> authenticator.withUser(bob, () -> {
+            Entry e = dataManager.create(Entry.class);
+            e.setEntryDate(LocalDate.now());
+            e.setKind(EntryKind.PRACTICE);
+            e.setTemplate(warmup);
+            com.company.diary.entity.Block b = dataManager.create(com.company.diary.entity.Block.class);
+            b.setEntry(e);
+            b.setPosition(0);
+            b.setRowIndex(0);
+            b.setColumn(foreignColumn);
+            return dataManager.save(e, b);
+        }));
+    }
 }

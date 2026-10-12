@@ -41,7 +41,29 @@ public class DiaryOwnership {
                 return false;
             }
         }
-        return entry.getOwner() == null || Objects.equals(entry.getOwner().getId(), me);
+        if (entry.getOwner() != null && !Objects.equals(entry.getOwner().getId(), me)) {
+            return false;
+        }
+        return entry.getTemplate() == null || canUseTemplate(entry.getId(), entry.getTemplate().getId());
+    }
+
+    /**
+     * A template may be attached only if it is visible without this entry: built-in, shared or own.
+     * Keeping a template the entry already had is always allowed (the author may have unshared it since).
+     */
+    private boolean canUseTemplate(final UUID entryId, final UUID templateId) {
+        List<UUID> current = jdbc.queryForList("select TEMPLATE_ID from ENTRY where ID = ?", UUID.class, entryId);
+        if (!current.isEmpty() && templateId.equals(current.get(0))) {
+            return true;
+        }
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "select OWNER_ID, BUILT_IN, SHARED from PRACTICE_TEMPLATE where ID = ?", templateId);
+        if (rows.isEmpty()) {
+            return false;
+        }
+        Map<String, Object> t = rows.get(0);
+        return Boolean.TRUE.equals(t.get("BUILT_IN")) || Boolean.TRUE.equals(t.get("SHARED"))
+                || currentUserId().equals(t.get("OWNER_ID"));
     }
 
     public boolean canWrite(final Block block) {
@@ -56,7 +78,10 @@ public class DiaryOwnership {
         }
         Entry entry = block.getEntry();
         if (entry == null) {
-            return true;
+            return block.getColumn() == null;
+        }
+        if (block.getColumn() != null && !columnBelongsToEntryTemplate(block.getColumn().getId(), entry)) {
+            return false;
         }
         UUID entryOwner = storedEntryOwner(entry.getId());
         return entryOwner == null ? canWrite(entry) : entryOwner.equals(me);
@@ -98,6 +123,20 @@ public class DiaryOwnership {
                 "select OWNER_ID, BUILT_IN from PRACTICE_TEMPLATE where ID = ?", templateId);
         return !rows.isEmpty() && !Boolean.TRUE.equals(rows.get(0).get("BUILT_IN"))
                 && currentUserId().equals(rows.get(0).get("OWNER_ID"));
+    }
+
+    /** A cell's column must come from the template of its own entry. */
+    private boolean columnBelongsToEntryTemplate(final UUID columnId, final Entry entry) {
+        List<UUID> columnTemplate = jdbc.queryForList(
+                "select TEMPLATE_ID from PRACTICE_COLUMN where ID = ?", UUID.class, columnId);
+        if (columnTemplate.isEmpty()) {
+            return false;
+        }
+        List<UUID> stored = jdbc.queryForList("select TEMPLATE_ID from ENTRY where ID = ?", UUID.class,
+                entry.getId());
+        UUID entryTemplate = !stored.isEmpty() && stored.get(0) != null ? stored.get(0)
+                : entry.getTemplate() == null ? null : entry.getTemplate().getId();
+        return columnTemplate.get(0).equals(entryTemplate);
     }
 
     private UUID storedEntryOwner(final UUID entryId) {
