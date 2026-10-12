@@ -4,6 +4,8 @@ import com.company.diary.entity.Block;
 import com.company.diary.entity.Entry;
 import com.company.diary.test_support.DiaryTestUsers;
 import io.jmix.core.DataManager;
+import io.jmix.core.UnconstrainedDataManager;
+import com.company.diary.entity.User;
 import io.jmix.core.security.SystemAuthenticator;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,6 +34,8 @@ class DiaryRowsSecurityTest {
     DiaryTestUsers users;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    UnconstrainedDataManager unconstrained;
 
     UUID aliceEntryId;
 
@@ -82,5 +86,64 @@ class DiaryRowsSecurityTest {
             assertThat(dataManager.load(Block.class).all().list()).isEmpty();
             return null;
         });
+    }
+
+    private Entry aliceEntry() {
+        return authenticator.withSystem(() -> unconstrained.load(Entry.class).id(aliceEntryId).one());
+    }
+
+    private Block aliceBlock() {
+        return authenticator.withSystem(() ->
+                unconstrained.load(Block.class).query("e.entry.id = ?1", aliceEntryId).one());
+    }
+
+    @Test
+    void otherUserCannotUpdateForeignEntry() {
+        Entry foreign = aliceEntry();
+        foreign.setTitle("hacked");
+        assertThatThrownBy(() -> authenticator.withUser(PREFIX + "bob", () -> dataManager.save(foreign)));
+        assertThat(jdbc.queryForObject("select TITLE from ENTRY where ID = ?", String.class, aliceEntryId))
+                .isEqualTo("alice private");
+    }
+
+    @Test
+    void otherUserCannotUpdateOrDeleteForeignBlock() {
+        Block foreign = aliceBlock();
+        foreign.getContent().setPlain("hacked");
+        assertThatThrownBy(() -> authenticator.withUser(PREFIX + "bob", () -> dataManager.save(foreign)));
+        assertThatThrownBy(() -> authenticator.withUser(PREFIX + "bob", () -> {
+            dataManager.remove(aliceBlock());
+            return null;
+        }));
+        assertThat(jdbc.queryForObject("select CONTENT_PLAIN from BLOCK where ENTRY_ID = ?", String.class,
+                aliceEntryId)).isEqualTo("alice text");
+    }
+
+    @Test
+    void otherUserCannotAddBlockToForeignEntry() {
+        Entry foreign = aliceEntry();
+        assertThatThrownBy(() -> authenticator.withUser(PREFIX + "bob", () -> {
+            Block b = dataManager.create(Block.class);
+            b.setEntry(foreign);
+            b.setPosition(1);
+            b.getContent().setPlain("injected");
+            return dataManager.save(b);
+        }));
+        assertThat(jdbc.queryForObject("select count(*) from BLOCK where ENTRY_ID = ?", Integer.class,
+                aliceEntryId)).isEqualTo(1);
+    }
+
+    @Test
+    void cannotCreateEntryOwnedBySomeoneElse() {
+        User alice = authenticator.withSystem(() -> unconstrained.load(User.class)
+                .query("e.username = ?1", PREFIX + "alice").one());
+        assertThatThrownBy(() -> authenticator.withUser(PREFIX + "bob", () -> {
+            Entry e = dataManager.create(Entry.class);
+            e.setEntryDate(LocalDate.now());
+            e.setTitle("planted");
+            e.setOwner(alice);
+            return dataManager.save(e);
+        }));
+        assertThat(jdbc.queryForObject("select count(*) from ENTRY where TITLE = 'planted'", Integer.class)).isZero();
     }
 }
