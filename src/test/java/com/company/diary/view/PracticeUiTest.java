@@ -177,4 +177,53 @@ class PracticeUiTest {
         return dataManager.load(PracticeTemplate.class).id(t.getId())
                 .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("columns", FetchPlan.BASE)).one();
     }
+
+    private PracticeTemplate userTemplate(String name, Integer rows, String... columns) {
+        PracticeTemplate t = dataManager.create(PracticeTemplate.class);
+        t.setName(name);
+        t.setRowCount(rows);
+        io.jmix.core.SaveContext ctx = new io.jmix.core.SaveContext().saving(t);
+        for (int i = 0; i < columns.length; i++) {
+            PracticeColumn c = dataManager.create(PracticeColumn.class);
+            c.setTemplate(t);
+            c.setPosition(i);
+            c.setTitle(columns[i]);
+            ctx.saving(c);
+        }
+        dataManager.save(ctx);
+        return builtIn0(t);
+    }
+
+    @Test
+    void reducingRowCountKeepsFilledRowsVisible() {
+        PracticeTemplate t = userTemplate("practice-ui-rows", 5, "a");
+        EntryDetailView view = startPractice(t, "practice-ui-rows");
+        ((TextArea) UiTestUtils.getComponent(view, "cell-4-0-text")).setValue("пятая строка");
+
+        jdbc.update("update PRACTICE_TEMPLATE set ROW_COUNT = 2 where ID = ?", t.getId());
+
+        EntryDetailView reopened = reopen(view);
+        assertThat(((TextArea) UiTestUtils.getComponent(reopened, "cell-4-0-text")).getValue())
+                .isEqualTo("пятая строка");
+    }
+
+    @Test
+    void rowLockIgnoresHiddenArchivedColumn() {
+        PracticeTemplate t = userTemplate("practice-ui-arch", null, "a", "b");
+        EntryDetailView view = startPractice(t, "practice-ui-arch");
+        ((TextArea) UiTestUtils.getComponent(view, "cell-0-0-text")).setValue("ответ");
+        PracticeColumn b = t.getColumns().stream().filter(c -> c.getPosition() == 1).findFirst().orElseThrow();
+        jdbc.update("update PRACTICE_COLUMN set ARCHIVED = true where ID = ?", b.getId());
+
+        EntryDetailView reopened = reopen(view);
+        assertThat(has(reopened, "cell-0-1-text")).isFalse();
+        UiTestUtils.<Button>getComponent(reopened, "addRowButton").click();
+        vaultService.unlock("pw".toCharArray());
+        reopened.lockRow(0);
+
+        assertThat(has(reopened, "cell-0-1-text")).isFalse();
+        assertThat(has(reopened, "cell-0-1-hidden")).isFalse();
+        assertThat(jdbc.queryForObject("select count(*) from BLOCK where COLUMN_ID = ? and CONTENT_LOCKED = true",
+                Integer.class, b.getId())).isZero();
+    }
 }

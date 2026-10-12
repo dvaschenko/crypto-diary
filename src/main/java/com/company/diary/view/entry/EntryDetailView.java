@@ -152,13 +152,19 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
                 || (block.getContent().getPlain() != null && !block.getContent().getPlain().isBlank());
     }
 
+    /** Template row count, but never fewer rows than this entry already has answers in. */
     private int practiceRows() {
+        int answered = blocksDc.getItems().stream()
+                .filter(b -> b.getRowIndex() != null && hasContent(b))
+                .mapToInt(b -> b.getRowIndex() + 1)
+                .max().orElse(0);
         Integer fixed = getEditedEntity().getTemplate().getRowCount();
         if (fixed != null) {
-            return fixed;
+            return Math.max(fixed, answered);
         }
-        return blocksDc.getItems().stream().map(Block::getRowIndex).filter(Objects::nonNull)
+        int existing = blocksDc.getItems().stream().map(Block::getRowIndex).filter(Objects::nonNull)
                 .max(Integer::compare).map(i -> i + 1).orElse(1);
+        return Math.max(existing, answered);
     }
 
     private Map<String, Block> cellsByKey() {
@@ -197,9 +203,12 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
         rebuildEditors();
     }
 
+    /** Cells of the row in the columns currently shown; hidden archived cells are left alone. */
     private List<Block> rowCells(final int row) {
+        Set<UUID> shown = practiceColumns().stream().map(PracticeColumn::getId).collect(Collectors.toSet());
         return blocksDc.getItems().stream()
                 .filter(b -> b.getRowIndex() != null && b.getRowIndex() == row)
+                .filter(b -> b.getColumn() != null && shown.contains(b.getColumn().getId()))
                 .toList();
     }
 
@@ -263,6 +272,7 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
         blocksBox.removeAll();
         editors.clear();
         if (isPractice()) {
+            ensureCells(practiceRows());
             blocksBox.add(new PracticeGrid(practiceColumns(), practiceRows(), cellsByKey(),
                     practiceService::columnTitle, practiceService::columnHint,
                     cell -> createEditor(cell,
