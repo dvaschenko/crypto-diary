@@ -5,7 +5,12 @@
     <data>
         <instance id="entryDc" class="com.company.diary.entity.Entry">
             <fetchPlan extends="_base">
-                <property name="blocks" fetchPlan="_base"/>
+                <property name="blocks" fetchPlan="_base">
+                    <property name="column" fetchPlan="_base"/>
+                </property>
+                <property name="template" fetchPlan="_base">
+                    <property name="columns" fetchPlan="_base"/>
+                </property>
             </fetchPlan>
             <loader id="entryDl"/>
             <collection id="blocksDc" property="blocks"/>
@@ -26,6 +31,7 @@
         <vbox id="blocksBox" padding="false" width="100%"/>
         <hbox id="detailActions" alignItems="BASELINE">
             <button id="addBlockButton" text="msg://addBlock" icon="PLUS"/>
+            <button id="addRowButton" text="msg://addRow" icon="PLUS" visible="false"/>
             <button id="saveAndCloseButton" action="saveAction"/>
             <button id="closeButton" action="closeAction"/>
             <span id="saveStatus"/>

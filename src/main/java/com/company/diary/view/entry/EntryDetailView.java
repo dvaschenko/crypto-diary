@@ -4,6 +4,12 @@ import com.company.diary.entity.Block;
 import com.company.diary.entity.BlockType;
 import com.company.diary.entity.Entry;
 import com.company.diary.entity.EntryKind;
+import com.company.diary.entity.PracticeColumn;
+import com.company.diary.entity.PracticeTemplate;
+import com.company.diary.practice.PracticeService;
+import com.vaadin.flow.router.BeforeEnterEvent;
+import io.jmix.core.DataManager;
+import io.jmix.core.FetchPlan;
 import com.company.diary.vault.VaultLockedException;
 import com.company.diary.vault.VaultService;
 import com.company.diary.vault.VaultUiEvent;
@@ -31,6 +37,9 @@ import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.stream.Collectors;
 import java.util.UUID;
 
 @Route(value = "entries/:id", layout = MainView.class)
@@ -38,6 +47,9 @@ import java.util.UUID;
 @ViewDescriptor(path = "entry-detail-view.xml")
 @EditedEntityContainer("entryDc")
 public class EntryDetailView extends StandardDetailView<Entry> implements BlockEditor.Callbacks {
+
+    /** Query parameter of {@code entries/new}: id of the template to start a practice from. */
+    public static final String TEMPLATE_PARAM = "template";
 
     @ViewComponent
     private VerticalLayout blocksBox;
@@ -49,6 +61,10 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     private DataContext dataContext;
     @ViewComponent
     private MessageBundle messageBundle;
+    @ViewComponent
+    private JmixButton addBlockButton;
+    @ViewComponent
+    private JmixButton addRowButton;
 
     @Autowired
     private VaultService vaultService;
@@ -56,6 +72,12 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     private VaultDialogs vaultDialogs;
     @Autowired
     private Dialogs dialogs;
+    @Autowired
+    private PracticeService practiceService;
+    @Autowired
+    private DataManager dataManager;
+
+    private UUID startTemplateId;
 
     private final List<BlockEditor> editors = new ArrayList<>();
     /** Plaintext of locked blocks as last sealed, by block id. */
@@ -69,15 +91,37 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
         setShowSaveNotification(false);
     }
 
+    @Override
+    public void beforeEnter(final BeforeEnterEvent event) {
+        startTemplateId = event.getLocation().getQueryParameters().getSingleParameter(TEMPLATE_PARAM)
+                .map(UUID::fromString).orElse(null);
+        super.beforeEnter(event);
+    }
+
     @Subscribe
     public void onInitEntity(final InitEntityEvent<Entry> event) {
         Entry entry = event.getEntity();
         entry.setEntryDate(LocalDate.now());
         entry.setKind(EntryKind.FREE);
+        if (startTemplateId != null) {
+            PracticeTemplate template = dataManager.load(PracticeTemplate.class).id(startTemplateId)
+                    .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("columns", FetchPlan.BASE))
+                    .one();
+            entry.setKind(EntryKind.PRACTICE);
+            entry.setTemplate(template);
+            entry.setTitle(practiceService.displayName(template));
+        }
     }
 
     @Subscribe
     public void onReady(final ReadyEvent event) {
+        if (isPractice()) {
+            addBlockButton.setVisible(false);
+            addRowButton.setVisible(getEditedEntity().getTemplate().getRowCount() == null);
+            ensureCells(practiceRows());
+            rebuildEditors();
+            return;
+        }
         if (blocksDc.getItems().isEmpty()) {
             addBlock();
         } else {
@@ -85,6 +129,116 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
         }
         Shortcuts.addShortcutListener(blocksBox, this::addBlock, Key.ENTER, KeyModifier.CONTROL)
                 .listenOn(blocksBox);
+    }
+
+    private boolean isPractice() {
+        return getEditedEntity().getKind() == EntryKind.PRACTICE && getEditedEntity().getTemplate() != null;
+    }
+
+    /** Active columns plus archived ones that still hold answers in this entry. */
+    private List<PracticeColumn> practiceColumns() {
+        Set<UUID> answered = blocksDc.getItems().stream()
+                .filter(b -> b.getColumn() != null && hasContent(b))
+                .map(b -> b.getColumn().getId())
+                .collect(Collectors.toSet());
+        return getEditedEntity().getTemplate().getColumns().stream()
+                .filter(c -> !Boolean.TRUE.equals(c.getArchived()) || answered.contains(c.getId()))
+                .sorted(Comparator.comparing(PracticeColumn::getPosition))
+                .toList();
+    }
+
+    private static boolean hasContent(final Block block) {
+        return Boolean.TRUE.equals(block.getContent().getLocked())
+                || (block.getContent().getPlain() != null && !block.getContent().getPlain().isBlank());
+    }
+
+    private int practiceRows() {
+        Integer fixed = getEditedEntity().getTemplate().getRowCount();
+        if (fixed != null) {
+            return fixed;
+        }
+        return blocksDc.getItems().stream().map(Block::getRowIndex).filter(Objects::nonNull)
+                .max(Integer::compare).map(i -> i + 1).orElse(1);
+    }
+
+    private Map<String, Block> cellsByKey() {
+        Map<String, Block> cells = new HashMap<>();
+        for (Block block : blocksDc.getItems()) {
+            if (block.getColumn() != null && block.getRowIndex() != null) {
+                cells.put(PracticeGrid.key(block.getRowIndex(), block.getColumn()), block);
+            }
+        }
+        return cells;
+    }
+
+    /** Every cell of the table exists as a block, so a row lock always covers the whole row. */
+    private void ensureCells(final int rows) {
+        Map<String, Block> cells = cellsByKey();
+        List<PracticeColumn> columns = practiceColumns();
+        for (int row = 0; row < rows; row++) {
+            for (PracticeColumn column : columns) {
+                if (!cells.containsKey(PracticeGrid.key(row, column))) {
+                    Block cell = dataContext.create(Block.class);
+                    cell.setEntry(getEditedEntity());
+                    cell.setType(BlockType.CELL);
+                    cell.setRowIndex(row);
+                    cell.setColumn(column);
+                    cell.setPosition(row * 1000 + column.getPosition());
+                    blocksDc.getMutableItems().add(cell);
+                }
+            }
+        }
+    }
+
+    @Subscribe(id = "addRowButton", subject = "clickListener")
+    public void onAddRowButtonClick(final ClickEvent<JmixButton> event) {
+        ensureCells(practiceRows() + 1);
+        saveNow();
+        rebuildEditors();
+    }
+
+    private List<Block> rowCells(final int row) {
+        return blocksDc.getItems().stream()
+                .filter(b -> b.getRowIndex() != null && b.getRowIndex() == row)
+                .toList();
+    }
+
+    private boolean isRowLocked(final int row) {
+        List<Block> cells = rowCells(row);
+        return !cells.isEmpty() && cells.stream().allMatch(b -> Boolean.TRUE.equals(b.getContent().getLocked()));
+    }
+
+    /**
+     * Locks every cell of the row, or unlocks all of them if the whole row is locked. Public for UI tests.
+     */
+    public void lockRow(final int row) {
+        vaultDialogs.ensureUnlocked(() -> {
+            boolean lock = !isRowLocked(row);
+            for (Block cell : rowCells(row)) {
+                boolean locked = Boolean.TRUE.equals(cell.getContent().getLocked());
+                if (lock && !locked) {
+                    String plain = cell.getContent().getPlain() == null ? "" : cell.getContent().getPlain();
+                    vaultService.seal(cell.getContent(), plain, vaultService.blockAad(cell));
+                    sealedText.put(cell.getId(), plain);
+                } else if (!lock && locked) {
+                    unlockText(cell);
+                }
+            }
+            saveNow();
+            rebuildEditors();
+        });
+    }
+
+    private void unlockText(final Block block) {
+        UUID id = block.getId();
+        String plain = pending.containsKey(id) ? pending.remove(id)
+                : sealedText.containsKey(id) ? sealedText.get(id)
+                : vaultService.reveal(block.getContent(), vaultService.blockAad(block));
+        block.getContent().setLocked(false);
+        block.getContent().setCipher(null);
+        block.getContent().setNonce(null);
+        block.getContent().setPlain(plain);
+        sealedText.remove(id);
     }
 
     @Subscribe(id = "addBlockButton", subject = "clickListener")
@@ -108,19 +262,31 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     private void rebuildEditors() {
         blocksBox.removeAll();
         editors.clear();
-        for (Block block : sortedBlocks()) {
-            BlockEditor editor = new BlockEditor(block,
-                    messageBundle.getMessage("block.hidden"),
-                    messageBundle.getMessage("block.reveal"),
-                    messageBundle.getMessage("block.lost"), this);
-            String known = pending.containsKey(block.getId()) ? pending.get(block.getId())
-                    : sealedText.get(block.getId());
-            if (known != null && vaultService.isUnlocked()) {
-                editor.showRevealed(known);
-            }
-            editors.add(editor);
-            blocksBox.add(editor);
+        if (isPractice()) {
+            blocksBox.add(new PracticeGrid(practiceColumns(), practiceRows(), cellsByKey(),
+                    practiceService::columnTitle, practiceService::columnHint,
+                    cell -> createEditor(cell,
+                            "cell-" + cell.getRowIndex() + "-" + cell.getColumn().getPosition(), true),
+                    this::lockRow, this::isRowLocked));
+            return;
         }
+        for (Block block : sortedBlocks()) {
+            blocksBox.add(createEditor(block, "block-" + block.getPosition(), false));
+        }
+    }
+
+    private BlockEditor createEditor(final Block block, final String idPrefix, final boolean compact) {
+        BlockEditor editor = new BlockEditor(block,
+                messageBundle.getMessage("block.hidden"),
+                messageBundle.getMessage("block.reveal"),
+                messageBundle.getMessage("block.lost"), this, idPrefix, compact);
+        String known = pending.containsKey(block.getId()) ? pending.get(block.getId())
+                : sealedText.get(block.getId());
+        if (known != null && vaultService.isUnlocked()) {
+            editor.showRevealed(known);
+        }
+        editors.add(editor);
+        return editor;
     }
 
     @Override
@@ -146,14 +312,7 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
             Block block = editor.getBlock();
             UUID id = block.getId();
             if (Boolean.TRUE.equals(block.getContent().getLocked())) {
-                String plain = pending.containsKey(id) ? pending.remove(id)
-                        : sealedText.containsKey(id) ? sealedText.get(id)
-                        : vaultService.reveal(block.getContent(), vaultService.blockAad(block));
-                block.getContent().setLocked(false);
-                block.getContent().setCipher(null);
-                block.getContent().setNonce(null);
-                block.getContent().setPlain(plain);
-                sealedText.remove(id);
+                unlockText(block);
             } else {
                 String plain = editor.getText();
                 vaultService.seal(block.getContent(), plain, vaultService.blockAad(block));

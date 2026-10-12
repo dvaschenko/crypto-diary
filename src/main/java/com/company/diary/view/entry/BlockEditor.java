@@ -37,12 +37,24 @@ public class BlockEditor extends HorizontalLayout {
     private final Button reveal = new Button();
     private final Button lock = new Button();
     private final Button delete;
+    private final String idPrefix;
     private boolean revealed;
     private boolean settingValue;
 
     public BlockEditor(final Block block, final String hiddenLabel, final String revealLabel,
                        final String lostLabel, final Callbacks callbacks) {
+        this(block, hiddenLabel, revealLabel, lostLabel, callbacks, "block-" + block.getPosition(), false);
+    }
+
+    /**
+     * @param idPrefix prefix of component ids ({@code <prefix>-text}, {@code -hidden}, {@code -reveal}, {@code -lock})
+     * @param compact  practice cell: no move and delete buttons
+     */
+    public BlockEditor(final Block block, final String hiddenLabel, final String revealLabel,
+                       final String lostLabel, final Callbacks callbacks,
+                       final String idPrefix, final boolean compact) {
         this.block = block;
+        this.idPrefix = idPrefix;
         text.setWidthFull();
         text.setValueChangeMode(ValueChangeMode.LAZY);
         text.setValueChangeTimeout(AUTOSAVE_DELAY_MS);
@@ -67,7 +79,11 @@ public class BlockEditor extends HorizontalLayout {
 
         setWidthFull();
         setDefaultVerticalComponentAlignment(FlexComponent.Alignment.START);
-        add(text, hidden, reveal, lock, up, down, delete);
+        if (compact) {
+            add(text, hidden, reveal, lock);
+        } else {
+            add(text, hidden, reveal, lock, up, down, delete);
+        }
         setFlexGrow(1, text, hidden);
         assignIds();
         refresh();
@@ -92,13 +108,16 @@ public class BlockEditor extends HorizontalLayout {
         refresh();
     }
 
+    public void setPlaceholder(final String placeholder) {
+        text.setPlaceholder(placeholder == null ? "" : placeholder);
+    }
+
     private void assignIds() {
-        int p = block.getPosition();
-        text.setId("block-" + p + "-text");
-        hidden.setId("block-" + p + "-hidden");
-        reveal.setId("block-" + p + "-reveal");
-        lock.setId("block-" + p + "-lock");
-        delete.setId("block-" + p + "-delete");
+        text.setId(idPrefix + "-text");
+        hidden.setId(idPrefix + "-hidden");
+        reveal.setId(idPrefix + "-reveal");
+        lock.setId(idPrefix + "-lock");
+        delete.setId(idPrefix + "-delete");
     }
 
     private void refresh() {
