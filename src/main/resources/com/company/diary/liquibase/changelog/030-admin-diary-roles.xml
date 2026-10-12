@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/company/diary/liquibase/changelog/030-admin-diary-roles.xml">
+
+    <!-- The template admin keeps full access but sees only own diary rows. -->
+    <changeSet id="1" author="diary">
+        <insert tableName="SEC_ROLE_ASSIGNMENT">
+            <column name="ID" value="b1c5d7e2-3f4a-4b6c-8d9e-0a1b2c3d4e5f"/>
+            <column name="VERSION" value="1"/>
+            <column name="USERNAME" value="admin"/>
+            <column name="ROLE_CODE" value="diary-own-rows"/>
+            <column name="ROLE_TYPE" value="row_level"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
