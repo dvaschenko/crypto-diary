@@ -1,0 +1,14 @@
+services:
+  diary-postgres:
+    image: postgres:16
+    container_name: diary-postgres
+    environment:
+      POSTGRES_DB: diary
+      POSTGRES_USER: diary
+      POSTGRES_PASSWORD: diary
+    ports:
+      - "5433:5432"
+    volumes:
+      - diary-pgdata:/var/lib/postgresql/data
+volumes:
+  diary-pgdata:
