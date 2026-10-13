@@ -1,0 +1,145 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/company/diary/liquibase/changelog/050-mood.xml">
+
+    <changeSet id="1" author="diary">
+        <createTable tableName="EMOTION_TAG">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="OWNER_ID" type="UUID"/>
+            <column name="CODE" type="VARCHAR(64)"/>
+            <column name="NAME" type="VARCHAR(64)"/>
+            <column name="POSITION_" type="INT"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="EMOTION_TAG" baseColumnNames="OWNER_ID"
+                                 constraintName="FK_EMOTION_TAG_ON_OWNER" referencedTableName="USER_"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <createIndex tableName="EMOTION_TAG" indexName="IDX_EMOTION_TAG_OWNER">
+            <column name="OWNER_ID"/>
+        </createIndex>
+
+        <createTable tableName="MOOD_CHECK_IN">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="OWNER_ID" type="UUID"><constraints nullable="false"/></column>
+            <column name="CHECKED_AT" type="TIMESTAMP WITH TIME ZONE"><constraints nullable="false"/></column>
+            <column name="SCORE" type="INT"><constraints nullable="false"/></column>
+            <column name="NOTE_LOCKED" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="NOTE_PLAIN" type="TEXT"/>
+            <column name="NOTE_CIPHER" type="BYTEA"/>
+            <column name="NOTE_NONCE" type="BYTEA"/>
+            <column name="NOTE_LOST" type="BOOLEAN" defaultValueBoolean="false"><constraints nullable="false"/></column>
+            <column name="ENTRY_ID" type="UUID"/>
+            <column name="CREATED_DATE" type="TIMESTAMP WITH TIME ZONE"/>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="MOOD_CHECK_IN" baseColumnNames="OWNER_ID"
+                                 constraintName="FK_MOOD_CHECK_IN_ON_OWNER" referencedTableName="USER_"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="MOOD_CHECK_IN" baseColumnNames="ENTRY_ID"
+                                 constraintName="FK_MOOD_CHECK_IN_ON_ENTRY" referencedTableName="ENTRY"
+                                 referencedColumnNames="ID" onDelete="SET NULL"/>
+        <createIndex tableName="MOOD_CHECK_IN" indexName="IDX_MOOD_CHECK_IN_OWNER_AT">
+            <column name="OWNER_ID"/>
+            <column name="CHECKED_AT"/>
+        </createIndex>
+        <createIndex tableName="MOOD_CHECK_IN" indexName="IDX_MOOD_CHECK_IN_ENTRY">
+            <column name="ENTRY_ID"/>
+        </createIndex>
+
+        <createTable tableName="MOOD_CHECK_IN_TAG">
+            <column name="CHECK_IN_ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="TAG_ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="MOOD_CHECK_IN_TAG" baseColumnNames="CHECK_IN_ID"
+                                 constraintName="FK_MOOD_CHECK_IN_TAG_ON_CHECK_IN" referencedTableName="MOOD_CHECK_IN"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <addForeignKeyConstraint baseTableName="MOOD_CHECK_IN_TAG" baseColumnNames="TAG_ID"
+                                 constraintName="FK_MOOD_CHECK_IN_TAG_ON_TAG" referencedTableName="EMOTION_TAG"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <createIndex tableName="MOOD_CHECK_IN_TAG" indexName="IDX_MOOD_CHECK_IN_TAG_TAG">
+            <column name="TAG_ID"/>
+        </createIndex>
+
+        <sql>
+            ALTER TABLE MOOD_CHECK_IN ADD CONSTRAINT CK_MOOD_SCORE CHECK (SCORE BETWEEN 1 AND 5);
+            ALTER TABLE MOOD_CHECK_IN ADD CONSTRAINT CK_MOOD_NOTE_SECRET CHECK (
+                NOTE_LOST
+                OR (NOTE_LOCKED AND NOTE_PLAIN IS NULL AND NOTE_CIPHER IS NOT NULL AND NOTE_NONCE IS NOT NULL)
+                OR (NOT NOTE_LOCKED AND NOTE_CIPHER IS NULL AND NOTE_NONCE IS NULL)
+            );
+            ALTER TABLE EMOTION_TAG ADD CONSTRAINT CK_EMOTION_TAG_KIND CHECK (
+                (OWNER_ID IS NULL AND CODE IS NOT NULL) OR (OWNER_ID IS NOT NULL AND NAME IS NOT NULL)
+            );
+            CREATE UNIQUE INDEX IDX_EMOTION_TAG_OWNER_NAME ON EMOTION_TAG (OWNER_ID, LOWER(NAME)) WHERE OWNER_ID IS NOT NULL
+        </sql>
+    </changeSet>
+
+    <!-- Built-in emotion tags. Names come from messages by code. -->
+    <changeSet id="2" author="diary">
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000001"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="joy"/>
+            <column name="POSITION_" valueNumeric="0"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000002"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="calm"/>
+            <column name="POSITION_" valueNumeric="1"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000003"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="gratitude"/>
+            <column name="POSITION_" valueNumeric="2"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000004"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="interest"/>
+            <column name="POSITION_" valueNumeric="3"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000005"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="tiredness"/>
+            <column name="POSITION_" valueNumeric="4"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000006"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="anxiety"/>
+            <column name="POSITION_" valueNumeric="5"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000007"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="sadness"/>
+            <column name="POSITION_" valueNumeric="6"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000008"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="irritation"/>
+            <column name="POSITION_" valueNumeric="7"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000009"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="anger"/>
+            <column name="POSITION_" valueNumeric="8"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000010"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="loneliness"/>
+            <column name="POSITION_" valueNumeric="9"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>
