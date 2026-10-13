@@ -59,3 +59,13 @@ html.diary-shutter body {
     border-left: 3px solid var(--lumo-primary-color, #1676f3);
     padding-left: 0.4em;
 }
+
+/* Full paranoid: written and listed text is always blurred, even while typing; hold to read */
+html.diary-paranoid .diary-editor .diary-block,
+html.diary-paranoid .diary-sensitive {
+    filter: blur(7px);
+}
+
+html.diary-paranoid .diary-reveal {
+    filter: none !important;
+}

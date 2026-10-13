@@ -110,6 +110,7 @@ public class MoodView extends StandardView {
         lowTagsChart = barChart("lowTagsChart", message("chart.count"));
         highTagsChart = barChart("highTagsChart", message("chart.count"));
         chartsBox.setPadding(false);
+        chartsBox.addClassName("diary-sensitive");
         chartsBox.add(new H4(message("chart.daily")), dailyChart);
         HorizontalLayout tags = new HorizontalLayout(
                 titled(message("chart.lowDays"), lowTagsChart), titled(message("chart.highDays"), highTagsChart));
@@ -117,6 +118,7 @@ public class MoodView extends StandardView {
         chartsBox.add(tags);
 
         grid.setId("checkInsGrid");
+        grid.addClassName("diary-sensitive");
         grid.setAllRowsVisible(true);
         grid.addColumn(c -> c.getAt().atZoneSameInstant(zone()).format(AT)).setHeader(message("col.at"))
                 .setAutoWidth(true).setFlexGrow(0);

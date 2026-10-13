@@ -5,11 +5,13 @@ import com.company.diary.vault.VaultService;
 import com.company.diary.vault.VaultUiEvent;
 import org.springframework.context.event.EventListener;
 import com.company.diary.view.mood.MoodDialogs;
+import com.company.diary.view.vault.ParanoidMode;
 import com.company.diary.view.vault.VaultDialogs;
 import io.jmix.flowui.Notifications;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.button.ButtonVariant;
@@ -76,6 +78,12 @@ public class MainView extends StandardMainView {
                 const view = $0;
                 window.diaryHideAll = () => view.$server.hideAll();
                 window.diaryActivity = () => view.$server.activity();""", getElement());
+        UI ui = UI.getCurrent();
+        getElement().executeJs("return !!(window.diaryPrivacy && window.diaryPrivacy.read().paranoid)")
+                .then(Boolean.class, on -> ParanoidMode.set(ui, Boolean.TRUE.equals(on)));
+        vaultService.deadmanDaysLeft().filter(days -> days <= 3).ifPresent(days ->
+                notifications.create(messages.formatMessage(getClass(), "deadmanSoon", days))
+                        .withType(Notifications.Type.WARNING).withDuration(15000).show());
         // "Hide all" from anywhere; it never opens anything
         Shortcuts.addShortcutListener(this, () -> {
             if (vaultService.isUnlocked()) {

@@ -23,6 +23,20 @@
   - страницы не кешируются;
   - заголовки запрещают странице камеру, микрофон, геолокацию и захват экрана.
 
+## Паранойя
+
+- **Пароль-паника.** Если вас заставят открыть дневник, введите его вместо секретного. Дневник молча уничтожится, откроется новый пустой, и паника станет его обычным паролем. Подвохи:
+  - в резервных копиях базы старый дневник остаётся (зашифрованный вашим настоящим паролем);
+  - уничтожение данных под давлением может иметь юридические последствия;
+  - исходники открыты, так что о функции может знать и тот, кто давит.
+- **Dead man's switch.** Можно выбрать 7, 30 или 90 дней: не входили столько — дневник стирается сам. За 3 дня при входе будет предупреждение. Отсчёт идёт с последнего входа или «Открыть»; время последнего визита хранится открыто.
+- **«Фулл параноик»** (в этом браузере):
+  - текст в редакторе, списках и графиках размыт всегда, даже пока вы пишете; читать — удерживая мышь на блоке или Alt в поле;
+  - секретный пароль вводится только с экранной клавиатуры, клавиши перемешиваются после каждого нажатия, кейлоггер ничего не получит;
+  - шторка через 10 секунд, «Спрятать всё» через минуту.
+
+  Запись экрана всё равно видит то, что вы решили подсмотреть, и клики по экранной клавиатуре. От заражённого компьютера по-настоящему спасает только другой, чистый компьютер.
+
 ## Как запустить
 
 Нужны Java 21 и PostgreSQL 16 (или Docker).
@@ -100,6 +114,20 @@ An open-source personal diary for people who write things meant to stay secret. 
   - spell check, page translation and form history are off;
   - pages are not cached;
   - headers forbid camera, microphone, location and screen capture.
+
+## Paranoia
+
+- **Panic password.** If you are forced to open the diary, enter it instead of the secret password. The diary is silently destroyed, a new empty one opens, and the panic password becomes its normal password. Caveats:
+  - database backups still hold the old diary (encrypted with your real password);
+  - destroying data under pressure may have legal consequences;
+  - the code is open, so whoever pressures you may know about the feature.
+- **Dead man's switch.** Choose 7, 30 or 90 days: no login for that long and the diary erases itself, with a warning at login 3 days before. The countdown starts at the last login or "Open"; the time of the last visit is stored in clear.
+- **"Full paranoid"** (in this browser):
+  - text in the editor, lists and charts is always blurred, even while typing; hold the mouse on a block or Alt in a field to read;
+  - the secret password is entered only with an on-screen keyboard whose keys reshuffle after each press, so a keylogger gets nothing;
+  - shutter after 10 seconds, "Hide all" after a minute.
+
+  A screen recorder still sees what you choose to peek at and the clicks on the on-screen keyboard. Only a different, clean computer really protects against a compromised one.
 
 ## Running
 

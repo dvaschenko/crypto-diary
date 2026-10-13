@@ -95,6 +95,7 @@ public class SettingsView extends StandardView {
         hideField.addValueChangeListener(e -> { if (e.isFromClient()) { writePrivacy(); } });
 
         tagsGrid.setId("tagsGrid");
+        tagsGrid.addClassName("diary-sensitive");
         tagsGrid.setAllRowsVisible(true);
         tagsGrid.addColumn(TagChoice::name).setHeader(message("tags.name"));
         tagsGrid.addComponentColumn(this::tagActions).setAutoWidth(true).setFlexGrow(0);
@@ -169,11 +170,66 @@ public class SettingsView extends StandardView {
         content.add(new H4(message("section.export")), new Paragraph(message("export.text")),
                 new HorizontalLayout(sealed, readable));
 
+        renderParanoia();
+
         Button erase = new Button(message("erase"), VaadinIcon.FIRE.create(),
                 e -> vaultDialogs.openErase(() -> getUI().ifPresent(ui -> ui.navigate("welcome"))));
         erase.setId("eraseButton");
         erase.addThemeVariants(ButtonVariant.LUMO_ERROR);
         content.add(new H4(message("section.erase")), new Paragraph(message("erase.text")), erase);
+    }
+
+    private void renderParanoia() {
+        content.add(new H4(message("section.paranoia")));
+        boolean panicSet = vaultService.hasPanicPassword();
+        Paragraph panicState = new Paragraph(message(panicSet ? "panic.on" : "panic.off"));
+        panicState.setId("panicState");
+        Button panic = new Button(message(panicSet ? "panic.change" : "panic.set"), VaadinIcon.EXCLAMATION.create(),
+                e -> vaultDialogs.openPanic(this::render));
+        panic.setId("panicButton");
+        Button panicOff = new Button(message("panic.remove"), e -> {
+            vaultService.removePanicPassword();
+            render();
+        });
+        panicOff.setId("panicOffButton");
+        panicOff.setVisible(panicSet);
+        content.add(new Paragraph(message("panic.text")), panicState, new HorizontalLayout(panic, panicOff));
+
+        Select<Integer> deadman = new Select<>();
+        deadman.setId("deadmanField");
+        deadman.setLabel(message("deadman.label"));
+        deadman.setItems(0, 7, 30, 90);
+        deadman.setItemLabelGenerator(d -> d == 0 ? message("deadman.off")
+                : messages.formatMessage(getClass(), "deadman.days", d));
+        deadman.setValue(vaultService.deadmanDays().orElse(0));
+        deadman.addValueChangeListener(e -> {
+            vaultService.setDeadmanDays(e.getValue() == null || e.getValue() == 0 ? null : e.getValue());
+            render();
+        });
+        content.add(new Paragraph(message("deadman.text")), deadman);
+        vaultService.deadmanDaysLeft().ifPresent(days -> {
+            Paragraph left = new Paragraph(messages.formatMessage(getClass(), "deadman.left", days));
+            left.setId("deadmanLeft");
+            content.add(left);
+        });
+
+        Checkbox paranoid = new Checkbox(message("paranoid.label"));
+        paranoid.setId("paranoidField");
+        paranoid.setValue(com.company.diary.view.vault.ParanoidMode.isOn());
+        paranoid.addValueChangeListener(e -> {
+            if (!e.isFromClient()) {
+                return;
+            }
+            boolean on = e.getValue();
+            getUI().ifPresent(ui -> com.company.diary.view.vault.ParanoidMode.set(ui, on));
+            if (on) {
+                shutterField.setValue(10);
+                hideField.setValue(1);
+            }
+            getElement().executeJs("if (window.diaryPrivacy) window.diaryPrivacy.write("
+                    + "{paranoid: $0, shutterSec: $1, hideMin: $2})", on, shutterField.getValue(), hideField.getValue());
+        });
+        content.add(new Paragraph(message("paranoid.text")), paranoid);
     }
 
     private HorizontalLayout tagActions(final TagChoice tag) {

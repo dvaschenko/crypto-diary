@@ -21,6 +21,7 @@ import java.text.Normalizer;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.time.OffsetDateTime;
 import java.util.Arrays;
 import java.util.Map;
 import java.util.Optional;
@@ -94,20 +95,130 @@ public class VaultService {
 
     public void unlock(final char[] password) {
         UUID userId = currentUser().getId();
+        char[] copy = password.clone();
         try {
             checkThrottle(userId);
             UserKeys keys = loadKeys().orElseThrow(() -> new IllegalStateException("No keys"));
-            byte[] privateKey = unwrap(keys, password);
+            byte[] privateKey;
+            try {
+                privateKey = unwrap(keys, password);
+            } catch (WrongVaultPasswordException e) {
+                if (isPanic(keys, copy)) {
+                    panic(copy);
+                    return;
+                }
+                throw e;
+            }
             keyStore.put(userId, privateKey);
             Arrays.fill(privateKey, (byte) 0);
             failures.remove(userId);
+            markSeen();
             publish(userId, false);
         } catch (WrongVaultPasswordException e) {
             registerFailure(userId);
             throw e;
         } finally {
             Arrays.fill(password, '\0');
+            Arrays.fill(copy, '\0');
         }
+    }
+
+    /**
+     * Sets the panic password. Entering it in "Open" silently erases the diary and opens a new, empty one
+     * with that password. Needs the real password; the two must differ.
+     */
+    public void setPanicPassword(final char[] realPassword, final char[] panicPassword) {
+        UUID userId = currentUser().getId();
+        try {
+            UserKeys keys = loadKeys().orElseThrow(() -> new IllegalStateException("No keys"));
+            checkThrottle(userId);
+            byte[] privateKey;
+            try {
+                privateKey = unwrap(keys, realPassword);
+            } catch (WrongVaultPasswordException e) {
+                registerFailure(userId);
+                throw e;
+            }
+            Arrays.fill(privateKey, (byte) 0);
+            if (normalized(realPassword).equals(normalized(panicPassword))) {
+                throw new IllegalArgumentException("The panic password must differ from the secret password");
+            }
+            byte[] salt = crypto.randomBytes(16);
+            keys.setPanicSalt(salt);
+            keys.setPanicHash(derive(panicPassword, salt, properties.argonParams()));
+            dataManager.save(keys);
+        } finally {
+            Arrays.fill(realPassword, '\0');
+            Arrays.fill(panicPassword, '\0');
+        }
+    }
+
+    public void removePanicPassword() {
+        loadKeys().ifPresent(keys -> {
+            keys.setPanicSalt(null);
+            keys.setPanicHash(null);
+            dataManager.save(keys);
+        });
+    }
+
+    public boolean hasPanicPassword() {
+        return loadKeys().map(k -> k.getPanicHash() != null).orElse(false);
+    }
+
+    /** Dead man's switch: erase the diary after {@code days} without logging in; null turns it off. */
+    public void setDeadmanDays(final Integer days) {
+        loadKeys().ifPresent(keys -> {
+            keys.setDeadmanDays(days);
+            keys.setLastSeen(OffsetDateTime.now(clock));
+            dataManager.save(keys);
+        });
+    }
+
+    public Optional<Integer> deadmanDays() {
+        return loadKeys().map(UserKeys::getDeadmanDays);
+    }
+
+    /** Whole days left before the dead man's switch erases the diary, if it is on. */
+    public Optional<Long> deadmanDaysLeft() {
+        return loadKeys().filter(k -> k.getDeadmanDays() != null && k.getLastSeen() != null)
+                .map(k -> {
+                    long minutes = Duration.between(OffsetDateTime.now(clock),
+                            k.getLastSeen().plusDays(k.getDeadmanDays())).toMinutes();
+                    return minutes <= 0 ? 0 : (minutes + 24 * 60 - 1) / (24 * 60); // started days count
+                });
+    }
+
+    /** The user logged in or opened the diary: the dead man's switch starts over. */
+    public void markSeen() {
+        loadKeys().filter(k -> k.getDeadmanDays() != null).ifPresent(keys -> {
+            keys.setLastSeen(OffsetDateTime.now(clock));
+            dataManager.save(keys);
+        });
+    }
+
+    private boolean isPanic(final UserKeys keys, final char[] password) {
+        if (keys.getPanicHash() == null) {
+            return false;
+        }
+        ArgonParams params = properties.argonParams();
+        byte[] hash = derive(password, keys.getPanicSalt(), params);
+        try {
+            return java.security.MessageDigest.isEqual(hash, keys.getPanicHash());
+        } finally {
+            Arrays.fill(hash, (byte) 0);
+        }
+    }
+
+    /** Erases everything and opens a fresh, empty diary under the panic password. */
+    private void panic(final char[] panicPassword) {
+        User user = currentUser();
+        eraseUser(user.getId());
+        failures.remove(user.getId());
+        setup(panicPassword.clone());
+    }
+
+    private static String normalized(final char[] password) {
+        return Normalizer.normalize(CharBuffer.wrap(password), Normalizer.Form.NFC);
     }
 
     /** "Hide all": wipes the private key; every open tab of the user hides what it shows. */
@@ -157,16 +268,24 @@ public class VaultService {
      */
     public void erase() {
         User user = currentUser();
-        SaveContext context = new SaveContext();
-        dataManager.load(SealedDocument.class).query("e.owner.id = ?1", user.getId()).list()
-                .forEach(context::removing);
-        dataManager.load(PracticeTemplate.class).query("e.owner.id = ?1 and e.builtIn = false", user.getId()).list()
-                .forEach(context::removing);
-        loadKeys().ifPresent(context::removing);
-        dataManager.save(context);
+        eraseUser(user.getId());
         failures.remove(user.getId());
         if (keyStore.remove(user.getId())) {
             publish(user.getId(), true);
+        }
+    }
+
+    /** Deletes the user's sealed documents, shared template copies and keys in one transaction. */
+    public void eraseUser(final UUID userId) {
+        SaveContext context = new SaveContext();
+        dataManager.load(SealedDocument.class).query("e.owner.id = ?1", userId).list()
+                .forEach(context::removing);
+        dataManager.load(PracticeTemplate.class).query("e.owner.id = ?1 and e.builtIn = false", userId).list()
+                .forEach(context::removing);
+        dataManager.load(UserKeys.class).query("e.user.id = ?1", userId).optional().ifPresent(context::removing);
+        dataManager.save(context);
+        if (keyStore.remove(userId)) {
+            publish(userId, true);
         }
     }
 

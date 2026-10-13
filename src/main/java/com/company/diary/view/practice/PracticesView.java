@@ -158,6 +158,7 @@ public class PracticesView extends StandardView {
 
     private Component ownCard(final TemplateDoc t) {
         String id = t.getId().toString();
+        // own templates are private: blurred in full paranoid mode
         Button fill = new Button(message("fill"), e -> fillFrom(t.getId()));
         fill.setId("fill-" + id);
         fill.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
@@ -192,6 +193,7 @@ public class PracticesView extends StandardView {
         Div card = card(t.getName(), t.getDescription(), t.getColumns().stream().filter(c -> !c.isArchived())
                 .map(c -> c.getTitle()).collect(Collectors.joining(" · ")), t.getRowCount(),
                 new HorizontalLayout(fill, edit, share, delete));
+        card.addClassName("diary-sensitive");
         if (t.getSharedCopyId() != null) {
             Span sharedNote = new Span(message("sharedNote"));
             sharedNote.addClassName("diary-warning");

@@ -52,6 +52,25 @@
   document.addEventListener('visibilitychange', function () { if (document.hidden) { shutter(true); } });
   window.addEventListener('blur', function () { shutter(true); });
 
+  // full paranoid: hold the mouse on a block (or Alt in a field) to read it
+  function revealTarget(el) { return el && el.closest ? el.closest('.diary-block, .diary-sensitive') : null; }
+  var revealed = null;
+  function hide() { if (revealed) { revealed.classList.remove('diary-reveal'); revealed = null; } }
+  window.addEventListener('pointerdown', function (e) {
+    if (!html.classList.contains('diary-paranoid')) { return; }
+    var t = revealTarget(e.target);
+    if (t) { hide(); revealed = t; t.classList.add('diary-reveal'); }
+  }, true);
+  ['pointerup', 'pointercancel'].forEach(function (t) { window.addEventListener(t, hide, true); });
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'Alt' && html.classList.contains('diary-paranoid')) {
+      var t = revealTarget(document.activeElement);
+      if (t) { hide(); revealed = t; t.classList.add('diary-reveal'); }
+    }
+  }, true);
+  window.addEventListener('keyup', function (e) { if (e.key === 'Alt') { hide(); } }, true);
+  window.addEventListener('blur', hide);
+
   var lastPing = Date.now();
   setInterval(function () {
     var s = read();

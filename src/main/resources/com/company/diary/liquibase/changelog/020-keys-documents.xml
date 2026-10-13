@@ -20,6 +20,12 @@
             <column name="ARGON_ITERATIONS" type="INT"><constraints nullable="false"/></column>
             <column name="ARGON_PARALLELISM" type="INT"><constraints nullable="false"/></column>
             <column name="FORMAT_VERSION" type="INT"><constraints nullable="false"/></column>
+            <!-- panic password: Argon2id verifier; entering it erases the diary and opens an empty one -->
+            <column name="PANIC_SALT" type="BYTEA"/>
+            <column name="PANIC_HASH" type="BYTEA"/>
+            <!-- dead man's switch: erase the diary after this many days without logging in -->
+            <column name="DEADMAN_DAYS" type="INT"/>
+            <column name="LAST_SEEN" type="TIMESTAMP WITH TIME ZONE"/>
         </createTable>
         <addForeignKeyConstraint baseTableName="USER_KEYS" baseColumnNames="USER_ID"
                                  constraintName="FK_USER_KEYS_ON_USER" referencedTableName="USER_"

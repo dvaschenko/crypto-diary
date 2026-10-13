@@ -55,6 +55,18 @@ public class UserKeys {
     @Column(name = "FORMAT_VERSION", nullable = false)
     private Integer formatVersion = 1;
 
+    @Column(name = "PANIC_SALT")
+    private byte[] panicSalt;
+
+    @Column(name = "PANIC_HASH")
+    private byte[] panicHash;
+
+    @Column(name = "DEADMAN_DAYS")
+    private Integer deadmanDays;
+
+    @Column(name = "LAST_SEEN")
+    private java.time.OffsetDateTime lastSeen;
+
     public UUID getId() {
         return id;
     }
@@ -141,5 +153,36 @@ public class UserKeys {
 
     public void setFormatVersion(final Integer formatVersion) {
         this.formatVersion = formatVersion;
+    }
+    public byte[] getPanicSalt() {
+        return panicSalt;
+    }
+
+    public void setPanicSalt(final byte[] panicSalt) {
+        this.panicSalt = panicSalt;
+    }
+
+    public byte[] getPanicHash() {
+        return panicHash;
+    }
+
+    public void setPanicHash(final byte[] panicHash) {
+        this.panicHash = panicHash;
+    }
+
+    public Integer getDeadmanDays() {
+        return deadmanDays;
+    }
+
+    public void setDeadmanDays(final Integer deadmanDays) {
+        this.deadmanDays = deadmanDays;
+    }
+
+    public java.time.OffsetDateTime getLastSeen() {
+        return lastSeen;
+    }
+
+    public void setLastSeen(final java.time.OffsetDateTime lastSeen) {
+        this.lastSeen = lastSeen;
     }
 }

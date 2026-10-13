@@ -61,6 +61,7 @@ public class VaultDialogs {
         password.setHelperText(msg("noBrowserSave"));
         password.setWidth("22em");
         dialog.add(password);
+        addScreenKeyboard(dialog, password);
 
         Button ok = new Button(msg("unlock.ok"), e -> {
             try {
@@ -142,6 +143,60 @@ public class VaultDialogs {
         return dialog;
     }
 
+    /** The panic password: needs the real one; the two must differ. */
+    public Dialog openPanic(final Runnable onDone) {
+        Dialog dialog = dialog(msg("panic.header"));
+        TextField real = SecretField.create(msg("change.old"), "vault-panic-real");
+        TextField panic = SecretField.create(msg("panic.password"), "vault-panic");
+        TextField repeat = SecretField.create(msg("repeat"), "vault-panic-repeat");
+        VerticalLayout content = new VerticalLayout(new com.vaadin.flow.component.html.Paragraph(msg("panic.text")),
+                real, panic, repeat);
+        content.setPadding(false);
+        content.setWidth("28em");
+        real.setWidthFull();
+        panic.setWidthFull();
+        repeat.setWidthFull();
+        dialog.add(content);
+        Button ok = new Button(msg("ok"), e -> {
+            real.setInvalid(false);
+            panic.setInvalid(false);
+            repeat.setInvalid(false);
+            if (panic.getValue().isEmpty()) {
+                panic.setInvalid(true);
+                panic.setErrorMessage(msg("panic.empty"));
+            } else if (!panic.getValue().equals(repeat.getValue())) {
+                repeat.setInvalid(true);
+                repeat.setErrorMessage(msg("mismatch"));
+            } else {
+                try {
+                    vaultService.setPanicPassword(real.getValue().toCharArray(), panic.getValue().toCharArray());
+                    real.clear();
+                    panic.clear();
+                    repeat.clear();
+                    dialog.close();
+                    onDone.run();
+                } catch (WrongVaultPasswordException ex) {
+                    real.clear();
+                    real.setInvalid(true);
+                    real.setErrorMessage(msg("unlock.wrong"));
+                } catch (VaultThrottledException ex) {
+                    real.setInvalid(true);
+                    real.setErrorMessage(messages.formatMessage(GROUP, "unlock.throttled",
+                            Math.max(1, ex.getRetryAfter().toSeconds())));
+                } catch (IllegalArgumentException ex) {
+                    panic.setInvalid(true);
+                    panic.setErrorMessage(msg("panic.same"));
+                }
+            }
+        });
+        ok.setId("vault-panic-ok");
+        ok.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        dialog.getFooter().add(cancel(dialog), ok);
+        dialog.open();
+        real.focus();
+        return dialog;
+    }
+
     /** Two steps: a confirmation, then the word "ERASE" typed by hand. */
     public void openErase(final Runnable onDone) {
         jmixDialogs.createOptionDialog()
@@ -179,6 +234,21 @@ public class VaultDialogs {
         dialog.open();
         word.focus();
         return dialog;
+    }
+
+    /**
+     * In "full paranoid" mode the keyboard is shown and the field takes no typing; otherwise it is a button away.
+     */
+    private void addScreenKeyboard(final Dialog dialog, final TextField password) {
+        ScreenKeyboard keyboard = new ScreenKeyboard(password, currentAuthentication.getLocale(), msg("osk.shift"),
+                msg("osk.layout"), msg("osk.backspace"));
+        boolean paranoid = ParanoidMode.isOn();
+        keyboard.setVisible(paranoid);
+        password.setReadOnly(paranoid);
+        Button toggle = new Button(msg("osk.toggle"), e -> keyboard.setVisible(!keyboard.isVisible()));
+        toggle.setId("vault-osk-toggle");
+        toggle.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_SMALL);
+        dialog.add(toggle, keyboard);
     }
 
     private static Dialog dialog(final String header) {

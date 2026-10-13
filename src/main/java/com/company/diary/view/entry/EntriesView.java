@@ -127,6 +127,7 @@ public class EntriesView extends StandardView {
         purgeButton.addClickListener(e -> confirmPurge());
 
         grid.setId("entriesGrid");
+        grid.addClassName("diary-sensitive");
         grid.setAllRowsVisible(true);
         grid.addColumn(e -> e.getDate() == null ? "" : DATE.format(e.getDate()))
                 .setHeader(message("col.date")).setAutoWidth(true).setFlexGrow(0);
