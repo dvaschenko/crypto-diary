@@ -85,11 +85,8 @@ public class MainView extends StandardMainView {
                 notifications.create(messages.formatMessage(getClass(), "deadmanSoon", days))
                         .withType(Notifications.Type.WARNING).withDuration(15000).show());
         // "Hide all" from anywhere; it never opens anything
-        Shortcuts.addShortcutListener(this, () -> {
-            if (vaultService.isUnlocked()) {
-                vaultService.lock();
-            }
-        }, Key.KEY_H, KeyModifier.CONTROL, KeyModifier.SHIFT).listenOn(this);
+        Shortcuts.addShortcutListener(this, vaultService::lock, Key.KEY_H, KeyModifier.CONTROL, KeyModifier.SHIFT)
+                .listenOn(this);
     }
 
     @Subscribe(id = "vaultButton", subject = "clickListener")
@@ -104,9 +101,8 @@ public class MainView extends StandardMainView {
     /** Automatic "Hide all" from the privacy script after the idle time set in this browser. */
     @ClientCallable
     public void hideAll() {
-        if (vaultService.isUnlocked()) {
-            vaultService.lock();
-        }
+        // also when written blind: the screens drop what is shown
+        vaultService.lock();
     }
 
     /** The user is typing or clicking: keep the diary open (the server hides it after its own idle limit). */
@@ -128,6 +124,9 @@ public class MainView extends StandardMainView {
 
     @EventListener
     public void onVaultUiEvent(final VaultUiEvent event) {
+        if (event.isLocked()) {
+            getUI().ifPresent(com.company.diary.view.common.HideWithDiary::closeAll);
+        }
         refreshVaultButton();
     }
 

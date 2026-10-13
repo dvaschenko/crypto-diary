@@ -224,9 +224,9 @@ public class VaultService {
     /** "Hide all": wipes the private key; every open tab of the user hides what it shows. */
     public void lock() {
         UUID userId = currentUser().getId();
-        if (keyStore.remove(userId)) {
-            publish(userId, true);
-        }
+        keyStore.remove(userId);
+        // always: screens written blind (no key) must hide too
+        publish(userId, true);
     }
 
     public boolean isUnlocked() {
@@ -270,9 +270,6 @@ public class VaultService {
         User user = currentUser();
         eraseUser(user.getId());
         failures.remove(user.getId());
-        if (keyStore.remove(user.getId())) {
-            publish(user.getId(), true);
-        }
     }
 
     /** Deletes the user's sealed documents, shared template copies and keys in one transaction. */
@@ -284,9 +281,8 @@ public class VaultService {
                 .forEach(context::removing);
         dataManager.load(UserKeys.class).query("e.user.id = ?1", userId).optional().ifPresent(context::removing);
         dataManager.save(context);
-        if (keyStore.remove(userId)) {
-            publish(userId, true);
-        }
+        keyStore.remove(userId);
+        events.publishEvent(new VaultStateChangedEvent(this, userId, true, true));
     }
 
     /** The public key documents are sealed to; available while the diary is hidden. */

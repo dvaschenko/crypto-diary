@@ -103,10 +103,22 @@ public class EntryEditorView extends StandardView {
 
     @EventListener
     public void onVaultUiEvent(final VaultUiEvent event) {
-        if (event.isLocked() && !blind) {
+        if (event.isErased()) {
+            // erased (or panic): whatever this screen holds belongs to a diary that no longer exists
+            doc = null;
+            blind = false;
+            getUI().ifPresent(ui -> ui.navigate("entries"));
+        } else if (event.isLocked()) {
+            if (blind && doc != null) {
+                save(); // written blind: keep it, but stop showing it; after "Open" it is readable here
+                if (doc != null && doc.getId() != null) {
+                    idParam = doc.getId().toString();
+                }
+            }
             doc = null; // drop the decrypted copy; the cache is gone too
+            blind = false;
             showHidden();
-        } else if (!event.isLocked() && doc == null) {
+        } else if (doc == null) {
             start();
         }
     }
@@ -379,8 +391,20 @@ public class EntryEditorView extends StandardView {
         if (!blind && !vaultService.isUnlocked()) {
             return; // hidden meanwhile: nothing is shown, nothing is written
         }
-        cache.save(doc);
-        status.setText(messages.formatMessage(getClass(), "saved", LocalTime.now().format(TIME)));
+        if (blind && vaultService.isUnlocked()) {
+            blind = false; // opened in another tab meanwhile: the cache knows this document from now on
+        }
+        try {
+            cache.save(doc);
+            status.setText(messages.formatMessage(getClass(), "saved", LocalTime.now().format(TIME)));
+        } catch (com.company.diary.doc.DocumentConflictException e) {
+            notifications.create(message("conflict")).withType(Notifications.Type.WARNING).show();
+            status.setText(message("notSaved"));
+        } catch (com.company.diary.doc.DocumentGoneException e) {
+            doc = null;
+            notifications.create(message("gone")).withType(Notifications.Type.WARNING).show();
+            getUI().ifPresent(ui -> ui.navigate("entries"));
+        }
     }
 
     private static void diaryText(final com.vaadin.flow.component.Component field) {

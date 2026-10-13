@@ -53,9 +53,8 @@ public class DocumentService {
         if (doc.getId() == null) {
             doc.setId(UuidProvider.createUuid());
         }
-        if (doc.getCreatedAt() == null) {
-            doc.setCreatedAt(now);
-        }
+        boolean isNew = doc.getCreatedAt() == null;
+        doc.setCreatedAt(isNew ? now : doc.getCreatedAt());
         doc.setUpdatedAt(now);
         byte[] plain = codec.encode(doc);
         SealedBox box;
@@ -64,8 +63,13 @@ public class DocumentService {
         } finally {
             Arrays.fill(plain, (byte) 0);
         }
+        boolean savedBefore = !isNew;
         SealedDocument row = dataManager.load(SealedDocument.class).id(doc.getId()).optional()
                 .orElseGet(() -> {
+                    if (savedBefore) {
+                        // erased, purged or panicked meanwhile: an old screen must not bring it back
+                        throw new DocumentGoneException();
+                    }
                     SealedDocument created = dataManager.create(SealedDocument.class);
                     created.setId(doc.getId());
                     created.setOwner(me);

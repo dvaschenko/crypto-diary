@@ -213,4 +213,35 @@ class EntriesUiTest {
         this.<com.vaadin.flow.component.checkbox.Checkbox>c(view, "trashField").setValue(true);
         assertThat(this.<List<EntryDoc>>call(view, "shownEntries")).hasSize(1);
     }
+
+    @Test
+    void hideAllHidesBlindTextToo() throws Exception {
+        vaultService.lock();
+        EntryEditorView editor = editor("new", null);
+        this.<TextArea>c(editor, "block-0-text").setValue("вслепую при ком-то");
+        vaultService.lock(); // Hide all while writing blind
+        editor.onVaultUiEvent(event(true));
+        assertThat(has(editor, "block-0-text")).isFalse();
+        assertThat(has(editor, "hidden-panel")).isTrue();
+        assertThat((Object) call(editor, "document")).isNull();
+        assertThat(jdbc.queryForObject("select count(*) from SEALED_DOCUMENT", Integer.class)).isEqualTo(1);
+        vaultService.unlock(PW.toCharArray());
+        editor.onVaultUiEvent(event(false));
+        assertThat(this.<TextArea>c(editor, "block-0-text").getValue()).isEqualTo("вслепую при ком-то");
+    }
+
+    @Test
+    void erasedDiaryDropsTheBlindEditorAndItsText() throws Exception {
+        vaultService.lock();
+        EntryEditorView editor = editor("new", null);
+        this.<TextArea>c(editor, "block-0-text").setValue("до паники");
+        EntryDoc doc = call(editor, "document");
+        vaultService.erase();
+        editor.onVaultUiEvent(new VaultUiEvent(this, ((User) currentAuthentication.getUser()).getId(), true, true));
+        assertThat((Object) call(editor, "document")).isNull();
+        vaultService.setup(PW.toCharArray());
+        // an old copy of the document cannot come back into the new diary
+        doc.setTitle("воскрешение");
+        assertThat(jdbc.queryForObject("select count(*) from SEALED_DOCUMENT", Integer.class)).isZero();
+    }
 }

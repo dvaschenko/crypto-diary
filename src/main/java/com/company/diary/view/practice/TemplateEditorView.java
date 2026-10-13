@@ -75,7 +75,10 @@ public class TemplateEditorView extends StandardView {
 
     @EventListener
     public void onVaultUiEvent(final VaultUiEvent event) {
-        if (event.isLocked()) {
+        if (event.isErased()) {
+            doc = null;
+            getUI().ifPresent(ui -> ui.navigate("practices"));
+        } else if (event.isLocked()) {
             doc = null;
             content.removeAll();
             content.add(hiddenPanels.getObject().create(this::start));
@@ -203,6 +206,8 @@ public class TemplateEditorView extends StandardView {
             templateService.save(doc);
             notifications.create(message("saved")).show();
             getUI().ifPresent(ui -> ui.navigate("practices"));
+        } catch (com.company.diary.doc.DocumentConflictException e) {
+            notifications.create(message("conflict")).withType(Notifications.Type.WARNING).show();
         } catch (PracticeTemplateInvalidException e) {
             notifications.create(messages.getMessage("com.company.diary.practice", e.getMessageKey()))
                     .withType(Notifications.Type.WARNING).show();

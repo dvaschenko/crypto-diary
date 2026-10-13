@@ -216,4 +216,36 @@ class DocumentServiceTest {
             return null;
         });
     }
+
+    @Test
+    void cacheHandsOutCopiesAndRejectsStaleSaves() {
+        as(ALICE, () -> {
+            EntryDoc saved = cache.save(entry("original", "x"));
+            EntryDoc tabA = cache.find(saved.getId(), EntryDoc.class).orElseThrow();
+            EntryDoc tabB = cache.find(saved.getId(), EntryDoc.class).orElseThrow();
+            assertThat(tabA).isNotSameAs(tabB);
+            tabA.setTitle("unsaved edit");
+            assertThat(cache.find(saved.getId(), EntryDoc.class).orElseThrow().getTitle()).isEqualTo("original");
+            tabA.setTitle("from A");
+            cache.save(tabA);
+            tabB.setTitle("from B");
+            assertThatThrownBy(() -> cache.save(tabB)).isInstanceOf(DocumentConflictException.class);
+            assertThat(cache.find(saved.getId(), EntryDoc.class).orElseThrow().getTitle()).isEqualTo("from A");
+            tabA.setTitle("A again");
+            cache.save(tabA); // the tab that saved last keeps working
+            return null;
+        });
+    }
+
+    @Test
+    void savedDocumentThatWasErasedIsNotRecreated() {
+        as(ALICE, () -> {
+            EntryDoc e = documents.save(entry("blind", "x"));
+            jdbc.update("delete from SEALED_DOCUMENT where ID = ?", e.getId());
+            e.setTitle("after erase");
+            assertThatThrownBy(() -> documents.save(e)).isInstanceOf(DocumentGoneException.class);
+            assertThat(documents.count()).isZero();
+            return null;
+        });
+    }
 }

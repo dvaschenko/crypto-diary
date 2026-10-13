@@ -252,7 +252,7 @@ public class VaultDialogs {
     }
 
     private static Dialog dialog(final String header) {
-        Dialog dialog = new Dialog();
+        Dialog dialog = com.company.diary.view.common.HideWithDiary.register(new Dialog());
         dialog.setHeaderTitle(header);
         // a stray click outside must not throw away what was typed
         dialog.setCloseOnOutsideClick(false);

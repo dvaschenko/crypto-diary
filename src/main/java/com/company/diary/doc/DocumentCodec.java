@@ -35,6 +35,12 @@ public class DocumentCodec {
         return json.readValue(padded, 4, length, DiaryDoc.class);
     }
 
+    /** A deep copy, so that each screen edits its own document. */
+    @SuppressWarnings("unchecked")
+    public <T extends DiaryDoc> T copy(final T doc) {
+        return (T) json.readValue(json.writeValueAsBytes(doc), DiaryDoc.class);
+    }
+
     /** Binds a ciphertext to its row and owner: moved or swapped ciphertexts do not open. */
     public byte[] aad(final UUID id, final UUID ownerId) {
         return ("doc:" + id + ":" + ownerId + ":v1").getBytes(StandardCharsets.UTF_8);

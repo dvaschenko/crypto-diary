@@ -33,6 +33,10 @@ class HideAllUiTest {
     SystemAuthenticator authenticator;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    com.company.diary.view.mood.MoodDialogs moodDialogs;
+    @Autowired
+    io.jmix.core.security.CurrentAuthentication currentAuthentication;
 
     @BeforeEach
     void setUp() {
@@ -69,5 +73,19 @@ class HideAllUiTest {
         main.hideAll(); // twice is harmless
         main.activity(); // activity never opens anything
         assertThat(vaultService.isUnlocked()).isFalse();
+    }
+
+    @Test
+    void hideAllClosesDialogsShowingDiaryContent() {
+        MainView main = mainView();
+        com.company.diary.view.mood.MoodCheckInForm form = moodDialogs.open(null, () -> {
+        });
+        com.vaadin.flow.component.dialog.Dialog dialog = (com.vaadin.flow.component.dialog.Dialog) form.getParent()
+                .orElseThrow();
+        assertThat(dialog.isOpened()).isTrue();
+        main.hideAll();
+        main.onVaultUiEvent(new com.company.diary.vault.VaultUiEvent(this,
+                ((com.company.diary.entity.User) currentAuthentication.getUser()).getId(), true));
+        assertThat(dialog.isOpened()).isFalse();
     }
 }

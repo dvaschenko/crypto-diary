@@ -34,7 +34,7 @@ public class MoodDialogs {
      * @param onSaved called after the check-in is saved and the dialog closed
      */
     public MoodCheckInForm open(@Nullable final UUID entryId, final Runnable onSaved) {
-        Dialog dialog = new Dialog();
+        Dialog dialog = com.company.diary.view.common.HideWithDiary.register(new Dialog());
         dialog.setHeaderTitle(messages.getMessage(MoodCheckInForm.GROUP, "checkIn.title"));
         dialog.setCloseOnOutsideClick(false);
         MoodCheckInForm form = new MoodCheckInForm(moodService, messages, notifications, !vaultService.isUnlocked(),

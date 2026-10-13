@@ -26,13 +26,15 @@ public class DiaryCache {
     }
 
     private final DocumentService documents;
+    private final DocumentCodec codec;
     private final VaultService vaultService;
     private final CurrentAuthentication currentAuthentication;
     private final Map<UUID, Opened> opened = new ConcurrentHashMap<>();
 
-    public DiaryCache(final DocumentService documents, final VaultService vaultService,
+    public DiaryCache(final DocumentService documents, final DocumentCodec codec, final VaultService vaultService,
                       final CurrentAuthentication currentAuthentication) {
         this.documents = documents;
+        this.codec = codec;
         this.vaultService = vaultService;
         this.currentAuthentication = currentAuthentication;
     }
@@ -57,19 +59,31 @@ public class DiaryCache {
         return List.copyOf(current().broken());
     }
 
+    /** A copy: changes stay with the caller until {@link #save}. */
     public <T extends DiaryDoc> Optional<T> find(final UUID id, final Class<T> type) {
         DiaryDoc doc = current().docs().get(id);
-        return type.isInstance(doc) ? Optional.of(type.cast(doc)) : Optional.empty();
+        return type.isInstance(doc) ? Optional.of(codec.copy(type.cast(doc))) : Optional.empty();
     }
 
-    /** Saves the document; while the diary is open it also becomes visible here. */
+    /**
+     * Saves the document; while the diary is open it also becomes visible here. A copy older than the
+     * cached document (changed in another tab or device meanwhile) is refused.
+     */
     public <T extends DiaryDoc> T save(final T doc) {
-        T saved = documents.save(doc);
-        Opened o = opened.get(userId());
-        if (o != null && vaultService.isUnlocked()) {
-            o.docs().put(saved.getId(), saved);
+        Opened o = vaultService.isUnlocked() ? opened.get(userId()) : null;
+        if (o == null) {
+            return documents.save(doc);
         }
-        return saved;
+        synchronized (o) {
+            DiaryDoc cached = doc.getId() == null ? null : o.docs().get(doc.getId());
+            if (cached != null && doc.getUpdatedAt() != null && cached.getUpdatedAt() != null
+                    && !cached.getUpdatedAt().isEqual(doc.getUpdatedAt())) {
+                throw new DocumentConflictException();
+            }
+            T saved = documents.save(doc);
+            o.docs().put(saved.getId(), codec.copy(saved));
+            return saved;
+        }
     }
 
     public void delete(final UUID id) {
@@ -92,6 +106,7 @@ public class DiaryCache {
         return current().docs().values().stream()
                 .filter(type::isInstance)
                 .map(type::cast)
+                .map(codec::copy)
                 .sorted(Comparator.comparing(DiaryDoc::getCreatedAt, Comparator.nullsLast(Comparator.naturalOrder())))
                 .toList();
     }

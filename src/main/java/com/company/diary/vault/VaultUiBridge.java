@@ -32,7 +32,7 @@ public class VaultUiBridge {
                 .id(event.getUserId()).optional().map(User::getUsername).orElse(null));
         if (username != null) {
             uiEventPublisher.publishEventForUsers(
-                    new VaultUiEvent(this, event.getUserId(), event.isLocked()), List.of(username));
+                    new VaultUiEvent(this, event.getUserId(), event.isLocked(), event.isErased()), List.of(username));
         }
     }
 }

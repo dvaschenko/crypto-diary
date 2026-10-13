@@ -250,7 +250,7 @@ public class SettingsView extends StandardView {
         TextField field = new TextField();
         field.setValue(tag.name());
         field.setWidthFull();
-        Dialog dialog = new Dialog(field);
+        Dialog dialog = com.company.diary.view.common.HideWithDiary.register(new Dialog(field));
         dialog.setHeaderTitle(message("tags.rename"));
         dialog.setCloseOnOutsideClick(false);
         Button ok = new Button(message("ok"), e -> {
