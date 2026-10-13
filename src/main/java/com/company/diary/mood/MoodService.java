@@ -78,6 +78,42 @@ public class MoodService {
         return Optional.of(dataManager.save(tag));
     }
 
+    /** The current user's own tags, by name. */
+    public List<EmotionTag> ownTags() {
+        return availableTags().stream().filter(t -> t.getCode() == null).toList();
+    }
+
+    /**
+     * Renames an own tag. Names of other tags (built-in in any UI language, or own) are refused.
+     */
+    public EmotionTag renameTag(final EmotionTag tag, @Nullable final String name) {
+        requireOwn(tag);
+        String wanted = name == null ? "" : name.strip();
+        boolean taken = availableTags().stream()
+                .filter(t -> !t.getId().equals(tag.getId()))
+                .anyMatch(t -> namesOf(t).stream().anyMatch(wanted::equalsIgnoreCase));
+        if (taken) {
+            throw new MoodInvalidException("tag.duplicate");
+        }
+        EmotionTag fresh = dataManager.load(EmotionTag.class).id(tag.getId())
+                .fetchPlan(fp -> fp.addFetchPlan(FetchPlan.BASE).add("owner", FetchPlan.INSTANCE_NAME))
+                .one();
+        fresh.setName(wanted);
+        return dataManager.save(fresh);
+    }
+
+    /** Deletes an own tag; check-ins keep their other tags. */
+    public void deleteTag(final EmotionTag tag) {
+        requireOwn(tag);
+        dataManager.remove(dataManager.load(EmotionTag.class).id(tag.getId()).one());
+    }
+
+    private static void requireOwn(final EmotionTag tag) {
+        if (tag.getCode() != null) {
+            throw new MoodInvalidException("tag.builtIn");
+        }
+    }
+
     private List<String> namesOf(final EmotionTag tag) {
         if (tag.getCode() == null) {
             return List.of(tag.getName());
