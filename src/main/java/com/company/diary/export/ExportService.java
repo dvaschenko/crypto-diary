@@ -120,10 +120,17 @@ public class ExportService {
             v.put("wrappedKey", b64(vault.getWrappedKey()));
             v.put("wrapNonce", b64(vault.getWrapNonce()));
             v.put("keyVersion", vault.getKeyVersion());
+            v.put("wrapAad", vaultService.wrapAadText(me));
+            v.put("cipher", "AES-256-GCM");
+            v.put("kdf", "argon2id");
+            v.put("keyLength", 32);
+            v.put("passwordNormalization", "NFC");
+            v.put("passwordEncoding", "UTF-8");
             ObjectNode argon = v.putObject("argon");
             argon.put("memoryKib", vault.getArgonMemoryKib());
             argon.put("iterations", vault.getArgonIterations());
             argon.put("parallelism", vault.getArgonParallelism());
+            argon.put("version", 19);
         }
         ArrayNode ts = root.putArray("templates");
         for (PracticeTemplate t : templates) {

@@ -278,7 +278,12 @@ public class VaultService {
     }
 
     private byte[] wrapAad(final User user) {
-        return ("vault:" + user.getId()).getBytes(StandardCharsets.UTF_8);
+        return wrapAadText(user).getBytes(StandardCharsets.UTF_8);
+    }
+
+    /** AAD the data key is wrapped with; part of the export so the key can be unwrapped elsewhere. */
+    public String wrapAadText(final User user) {
+        return "vault:" + user.getId();
     }
 
     private void checkThrottle(final UUID userId) {

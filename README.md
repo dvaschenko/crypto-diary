@@ -53,7 +53,7 @@ docker compose up -d diary-postgres      # база на localhost:5434, diary/d
 ## Экспорт
 
 «Настройки → Скачать архив». В архиве:
-- `diary.json`: записи с блоками, отметки, свои шаблоны и метки. Закрытые тексты лежат шифротекстом (`cipher`, `nonce`, `aad` в base64) вместе с параметрами хранилища: солью, параметрами Argon2, `wrappedKey`, `wrapNonce`. Зная секретный пароль, их можно расшифровать вне дневника;
+- `diary.json`: записи с блоками, отметки, свои шаблоны и метки. Закрытые тексты лежат шифротекстом (`cipher`, `nonce`, `aad` в base64) вместе с параметрами хранилища: солью, параметрами Argon2, `wrappedKey`, `wrapNonce`, `wrapAad`. Зная секретный пароль, их можно расшифровать вне дневника;
 - `entries/*.md` по файлу на запись и `mood.md`: для чтения, закрытое показано как «🔒 скрыто».
 
 Импорта пока нет.
@@ -113,7 +113,7 @@ Login is protected against brute force: 5 wrong passwords block login+IP for 5 m
 
 ## Export
 
-Settings → Download archive. `diary.json` holds entries with blocks, check-ins, own templates and tags; locked texts are ciphertext (`cipher`, `nonce`, `aad`, base64) together with the vault parameters (salt, Argon2 parameters, `wrappedKey`, `wrapNonce`), so they can be decrypted outside the diary with the secret password. `entries/*.md` (one file per entry) and `mood.md` are for reading, locked texts appear as "🔒 hidden". No import yet.
+Settings → Download archive. `diary.json` holds entries with blocks, check-ins, own templates and tags; locked texts are ciphertext (`cipher`, `nonce`, `aad`, base64) together with the vault parameters (salt, Argon2 parameters, `wrappedKey`, `wrapNonce`, `wrapAad`), so they can be decrypted outside the diary with the secret password. `entries/*.md` (one file per entry) and `mood.md` are for reading, locked texts appear as "🔒 hidden". No import yet.
 
 ## License
 

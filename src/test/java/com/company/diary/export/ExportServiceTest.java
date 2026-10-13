@@ -55,6 +55,8 @@ class ExportServiceTest {
     DiaryTestUsers users;
     @Autowired
     JdbcTemplate jdbc;
+    @Autowired
+    com.company.diary.crypto.CryptoService crypto;
 
     @BeforeEach
     void setUp() {
@@ -218,5 +220,29 @@ class ExportServiceTest {
                 .map(Map.Entry::getValue).findFirst().orElseThrow();
         assertThat(practice.lines().filter(l -> l.startsWith("| 1 |")).findFirst().orElseThrow())
                 .contains("хочу море").contains("стать \\| смелее");
+    }
+
+    @Test
+    void lockedBlockDecryptsFromJsonAndPasswordAlone() throws Exception {
+        authenticator.withUser(ALICE, () -> {
+            vaultService.setup("pw".toCharArray());
+            return entry("Для импорта", block(0, "тайна для импорта", true));
+        });
+        JsonNode json = JsonMapper.builder().build().readTree(exportAsAlice().get("diary.json"));
+        JsonNode v = json.get("vault");
+        Base64.Decoder b64 = Base64.getDecoder();
+        byte[] kek = crypto.deriveKey("pw".toCharArray(), b64.decode(v.get("salt").asString()),
+                new com.company.diary.crypto.ArgonParams(v.get("argon").get("memoryKib").asInt(),
+                        v.get("argon").get("iterations").asInt(), v.get("argon").get("parallelism").asInt()));
+        byte[] dataKey = crypto.decrypt(kek, new com.company.diary.crypto.Sealed(
+                        b64.decode(v.get("wrappedKey").asString()), b64.decode(v.get("wrapNonce").asString())),
+                v.get("wrapAad").asString().getBytes(StandardCharsets.UTF_8));
+        JsonNode c = json.get("entries").get(0).get("blocks").get(0).get("content");
+        byte[] plain = crypto.decrypt(dataKey, new com.company.diary.crypto.Sealed(
+                        b64.decode(c.get("cipher").asString()), b64.decode(c.get("nonce").asString())),
+                c.get("aad").asString().getBytes(StandardCharsets.UTF_8));
+        assertThat(new String(plain, StandardCharsets.UTF_8)).isEqualTo("тайна для импорта");
+        assertThat(v.get("kdf").asString()).isEqualTo("argon2id");
+        assertThat(v.get("passwordNormalization").asString()).isEqualTo("NFC");
     }
 }
