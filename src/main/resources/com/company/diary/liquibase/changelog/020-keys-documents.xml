@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/company/diary/liquibase/changelog/020-keys-documents.xml">
+
+    <!-- The user's X25519 key pair; the private key is wrapped by a key derived from the secret password. -->
+    <changeSet id="1" author="diary">
+        <createTable tableName="USER_KEYS">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="USER_ID" type="UUID"><constraints nullable="false" unique="true" uniqueConstraintName="IDX_USER_KEYS_USER"/></column>
+            <column name="PUBLIC_KEY" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="WRAPPED_PRIVATE_KEY" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="WRAP_NONCE" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="SALT" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="ARGON_MEMORY_KIB" type="INT"><constraints nullable="false"/></column>
+            <column name="ARGON_ITERATIONS" type="INT"><constraints nullable="false"/></column>
+            <column name="ARGON_PARALLELISM" type="INT"><constraints nullable="false"/></column>
+            <column name="FORMAT_VERSION" type="INT"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="USER_KEYS" baseColumnNames="USER_ID"
+                                 constraintName="FK_USER_KEYS_ON_USER" referencedTableName="USER_"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+    </changeSet>
+
+    <!-- Everything personal, sealed to the owner's public key. No dates, no type: those are inside. -->
+    <changeSet id="2" author="diary">
+        <createTable tableName="SEALED_DOCUMENT">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="OWNER_ID" type="UUID"><constraints nullable="false"/></column>
+            <column name="EPHEMERAL_KEY" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="NONCE" type="BYTEA"><constraints nullable="false"/></column>
+            <column name="CIPHER" type="BYTEA"><constraints nullable="false"/></column>
+        </createTable>
+        <addForeignKeyConstraint baseTableName="SEALED_DOCUMENT" baseColumnNames="OWNER_ID"
+                                 constraintName="FK_SEALED_DOCUMENT_ON_OWNER" referencedTableName="USER_"
+                                 referencedColumnNames="ID" onDelete="CASCADE"/>
+        <createIndex tableName="SEALED_DOCUMENT" indexName="IDX_SEALED_DOCUMENT_OWNER">
+            <column name="OWNER_ID"/>
+        </createIndex>
+    </changeSet>
+</databaseChangeLog>

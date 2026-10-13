@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<databaseChangeLog
+        xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+        xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+        xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog
+                      http://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-latest.xsd"
+        logicalFilePath="com/company/diary/liquibase/changelog/050-emotion-tags.xml">
+
+    <!-- Built-in emotion tags only; own tags are sealed documents. -->
+    <changeSet id="1" author="diary">
+        <createTable tableName="EMOTION_TAG">
+            <column name="ID" type="UUID"><constraints primaryKey="true" nullable="false"/></column>
+            <column name="VERSION" type="INT"><constraints nullable="false"/></column>
+            <column name="CODE" type="VARCHAR(64)"><constraints nullable="false" unique="true" uniqueConstraintName="IDX_EMOTION_TAG_CODE"/></column>
+            <column name="POSITION_" type="INT"><constraints nullable="false"/></column>
+        </createTable>
+    </changeSet>
+
+    <!-- Built-in emotion tags. Names come from messages by code. -->
+    <changeSet id="2" author="diary">
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000001"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="joy"/>
+            <column name="POSITION_" valueNumeric="0"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000002"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="calm"/>
+            <column name="POSITION_" valueNumeric="1"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000003"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="gratitude"/>
+            <column name="POSITION_" valueNumeric="2"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000004"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="interest"/>
+            <column name="POSITION_" valueNumeric="3"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000005"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="tiredness"/>
+            <column name="POSITION_" valueNumeric="4"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000006"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="anxiety"/>
+            <column name="POSITION_" valueNumeric="5"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000007"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="sadness"/>
+            <column name="POSITION_" valueNumeric="6"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000008"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="irritation"/>
+            <column name="POSITION_" valueNumeric="7"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000009"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="anger"/>
+            <column name="POSITION_" valueNumeric="8"/>
+        </insert>
+        <insert tableName="EMOTION_TAG">
+            <column name="ID" value="7b0e2c4a-3333-4a00-9000-000000000010"/>
+            <column name="VERSION" value="1"/>
+            <column name="CODE" value="loneliness"/>
+            <column name="POSITION_" valueNumeric="9"/>
+        </insert>
+    </changeSet>
+
+</databaseChangeLog>

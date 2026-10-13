@@ -12,7 +12,6 @@
                               ariaLabel="msg://drawerToggle.ariaLabel"/>
                 <h1 id="viewTitle" classNames="jmix-main-view-title"/>
 
-                <button id="moodButton" text="msg://moodButton.text" icon="SMILEY_O" themeNames="tertiary"/>
                 <button id="vaultButton" themeNames="tertiary icon"/>
 
                 <userMenu id="userMenu"

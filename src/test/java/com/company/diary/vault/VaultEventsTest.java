@@ -1,6 +1,6 @@
 package com.company.diary.vault;
 
-import com.company.diary.entity.UserVault;
+import com.company.diary.entity.UserKeys;
 import com.company.diary.test_support.DiaryTestUsers;
 import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.security.SystemAuthenticator;
@@ -34,7 +34,7 @@ class VaultEventsTest {
 
     @AfterEach
     void tearDown() {
-        authenticator.runWithSystem(() -> dataManager.load(UserVault.class)
+        authenticator.runWithSystem(() -> dataManager.load(UserKeys.class)
                 .query("e.user.username like ?1", PREFIX + "%").list()
                 .forEach(dataManager::remove));
         users.removeAll(PREFIX);

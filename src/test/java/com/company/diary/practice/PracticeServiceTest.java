@@ -1,7 +1,5 @@
 package com.company.diary.practice;
 
-import com.company.diary.entity.Entry;
-import com.company.diary.entity.EntryKind;
 import com.company.diary.entity.PracticeColumn;
 import com.company.diary.entity.PracticeTemplate;
 import com.company.diary.security.DiaryOwnRowsRole;
@@ -49,7 +47,6 @@ class PracticeServiceTest {
 
     @AfterEach
     void tearDown() {
-        jdbc.update("delete from ENTRY where OWNER_ID in (select ID from USER_ where USERNAME like ?)", PREFIX + "%");
         jdbc.update("delete from PRACTICE_TEMPLATE where OWNER_ID in (select ID from USER_ where USERNAME like ?)",
                 PREFIX + "%");
         users.removeAll(PREFIX);
@@ -81,8 +78,6 @@ class PracticeServiceTest {
                     .containsExactly("alice-shared");
             assertThat(practiceService.library(PracticeTab.SHARED).get(0).getOwner().getUsername())
                     .isEqualTo(alice);
-            assertThat(practiceService.library(PracticeTab.MINE)).extracting(PracticeTemplate::getName)
-                    .containsExactly("bob-own");
             return null;
         });
     }
@@ -99,45 +94,4 @@ class PracticeServiceTest {
         });
     }
 
-    @Test
-    void copyToMineCreatesPrivateCopyWithColumns() {
-        authenticator.withUser(bob, () -> {
-            PracticeTemplate warmup = practiceService.library(PracticeTab.BUILT_IN).stream()
-                    .filter(t -> "warmup".equals(t.getCode())).findFirst().orElseThrow();
-            PracticeTemplate copy = practiceService.copyToMine(warmup);
-            assertThat(copy.getBuiltIn()).isFalse();
-            assertThat(copy.getShared()).isFalse();
-            assertThat(copy.getRowCount()).isEqualTo(30);
-            assertThat(practiceService.library(PracticeTab.MINE)).singleElement().satisfies(t -> {
-                assertThat(t.getName()).endsWith(")");
-                assertThat(practiceService.activeColumns(t)).extracting(PracticeColumn::getTitle)
-                        .doesNotContainNull().hasSize(3);
-            });
-            return null;
-        });
-    }
-
-    @Test
-    void unusedTemplateIsDeletedUsedOneArchived() {
-        PracticeTemplate unused = template(alice, "unused", true);
-        PracticeTemplate used = template(alice, "used", true);
-        authenticator.withUser(bob, () -> {
-            Entry e = dataManager.create(Entry.class);
-            e.setEntryDate(LocalDate.now());
-            e.setKind(EntryKind.PRACTICE);
-            e.setTemplate(dataManager.load(PracticeTemplate.class).id(used.getId()).one());
-            return dataManager.save(e);
-        });
-        authenticator.withUser(alice, () -> {
-            assertThat(practiceService.deleteOrArchive(unused)).isTrue();
-            assertThat(practiceService.deleteOrArchive(
-                    dataManager.load(PracticeTemplate.class).id(used.getId()).one())).isFalse();
-            assertThat(practiceService.library(PracticeTab.MINE)).isEmpty();
-            return null;
-        });
-        assertThat(jdbc.queryForObject("select count(*) from PRACTICE_TEMPLATE where ID = ?", Integer.class,
-                unused.getId())).isZero();
-        assertThat(authenticator.withUser(bob, () ->
-                dataManager.load(PracticeTemplate.class).id(used.getId()).optional())).isPresent();
-    }
 }

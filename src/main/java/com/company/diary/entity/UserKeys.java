@@ -8,15 +8,15 @@ import jakarta.persistence.*;
 import java.util.UUID;
 
 /**
- * The user's data key, wrapped by a key derived from the secret password.
+ * The user's X25519 key pair. The private key is wrapped by a key derived from the secret password.
  */
 @JmixEntity
 @SystemLevel
-@Table(name = "USER_VAULT", uniqueConstraints = {
-        @UniqueConstraint(name = "IDX_USER_VAULT_USER", columnNames = "USER_ID")
+@Table(name = "USER_KEYS", uniqueConstraints = {
+        @UniqueConstraint(name = "IDX_USER_KEYS_USER", columnNames = "USER_ID")
 })
 @Entity
-public class UserVault {
+public class UserKeys {
 
     @JmixGeneratedValue
     @Id
@@ -31,8 +31,11 @@ public class UserVault {
     @OneToOne(fetch = FetchType.LAZY, optional = false)
     private User user;
 
-    @Column(name = "WRAPPED_KEY", nullable = false)
-    private byte[] wrappedKey;
+    @Column(name = "PUBLIC_KEY", nullable = false)
+    private byte[] publicKey;
+
+    @Column(name = "WRAPPED_PRIVATE_KEY", nullable = false)
+    private byte[] wrappedPrivateKey;
 
     @Column(name = "WRAP_NONCE", nullable = false)
     private byte[] wrapNonce;
@@ -49,8 +52,8 @@ public class UserVault {
     @Column(name = "ARGON_PARALLELISM", nullable = false)
     private Integer argonParallelism;
 
-    @Column(name = "KEY_VERSION", nullable = false)
-    private Integer keyVersion = 1;
+    @Column(name = "FORMAT_VERSION", nullable = false)
+    private Integer formatVersion = 1;
 
     public UUID getId() {
         return id;
@@ -76,12 +79,20 @@ public class UserVault {
         this.user = user;
     }
 
-    public byte[] getWrappedKey() {
-        return wrappedKey;
+    public byte[] getPublicKey() {
+        return publicKey;
     }
 
-    public void setWrappedKey(final byte[] wrappedKey) {
-        this.wrappedKey = wrappedKey;
+    public void setPublicKey(final byte[] publicKey) {
+        this.publicKey = publicKey;
+    }
+
+    public byte[] getWrappedPrivateKey() {
+        return wrappedPrivateKey;
+    }
+
+    public void setWrappedPrivateKey(final byte[] wrappedPrivateKey) {
+        this.wrappedPrivateKey = wrappedPrivateKey;
     }
 
     public byte[] getWrapNonce() {
@@ -124,11 +135,11 @@ public class UserVault {
         this.argonParallelism = argonParallelism;
     }
 
-    public Integer getKeyVersion() {
-        return keyVersion;
+    public Integer getFormatVersion() {
+        return formatVersion;
     }
 
-    public void setKeyVersion(final Integer keyVersion) {
-        this.keyVersion = keyVersion;
+    public void setFormatVersion(final Integer formatVersion) {
+        this.formatVersion = formatVersion;
     }
 }

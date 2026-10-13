@@ -1,9 +1,8 @@
 package com.company.diary.vault;
 
-import com.company.diary.entity.SecretText;
-import com.company.diary.entity.UserVault;
+import com.company.diary.crypto.CryptoService;
+import com.company.diary.entity.UserKeys;
 import com.company.diary.test_support.DiaryTestUsers;
-import io.jmix.core.Metadata;
 import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.security.SystemAuthenticator;
 import org.junit.jupiter.api.AfterEach;
@@ -28,7 +27,7 @@ class VaultServiceTest {
     @Autowired
     DiaryTestUsers users;
     @Autowired
-    Metadata metadata;
+    CryptoService crypto;
     @Autowired
     UnconstrainedDataManager dataManager;
 
@@ -46,7 +45,7 @@ class VaultServiceTest {
             vaultService.lock();
             return null;
         });
-        authenticator.runWithSystem(() -> dataManager.load(UserVault.class)
+        authenticator.runWithSystem(() -> dataManager.load(UserKeys.class)
                 .query("e.user.username like ?1", PREFIX + "%").list()
                 .forEach(dataManager::remove));
         users.removeAll(PREFIX);
@@ -63,13 +62,13 @@ class VaultServiceTest {
             vaultService.setup("пароль".toCharArray());
             assertThat(vaultService.isUnlocked()).isTrue();
 
-            SecretText text = metadata.create(SecretText.class);
-            vaultService.seal(text, "тайна", "Block:x:1");
+            byte[] privateKey = vaultService.privateKey();
+            assertThat(crypto.publicKeyOf(privateKey)).isEqualTo(vaultService.publicKey());
             vaultService.lock();
             assertThat(vaultService.isUnlocked()).isFalse();
 
             vaultService.unlock("пароль".toCharArray());
-            assertThat(vaultService.reveal(text, "Block:x:1")).isEqualTo("тайна");
+            assertThat(vaultService.privateKey()).isEqualTo(privateKey);
             return null;
         });
     }
@@ -127,14 +126,12 @@ class VaultServiceTest {
     }
 
     @Test
-    void revealWhenLockedThrows() {
+    void privateKeyWhenLockedThrowsButPublicKeyIsAvailable() {
         as(() -> {
             vaultService.setup("p".toCharArray());
-            SecretText text = metadata.create(SecretText.class);
-            vaultService.seal(text, "t", "Block:x:1");
             vaultService.lock();
-            assertThatThrownBy(() -> vaultService.reveal(text, "Block:x:1"))
-                    .isInstanceOf(VaultLockedException.class);
+            assertThatThrownBy(() -> vaultService.privateKey()).isInstanceOf(VaultLockedException.class);
+            assertThat(vaultService.publicKey()).hasSize(32);
             return null;
         });
     }
@@ -143,15 +140,14 @@ class VaultServiceTest {
     void changePasswordKeepsOldCiphertextReadable() {
         as(() -> {
             vaultService.setup("old".toCharArray());
-            SecretText text = metadata.create(SecretText.class);
-            vaultService.seal(text, "до смены", "Block:x:1");
+            byte[] privateKey = vaultService.privateKey();
             vaultService.changePassword("old".toCharArray(), "new".toCharArray());
             vaultService.lock();
 
             assertThatThrownBy(() -> vaultService.unlock("old".toCharArray()))
                     .isInstanceOf(WrongVaultPasswordException.class);
             vaultService.unlock("new".toCharArray());
-            assertThat(vaultService.reveal(text, "Block:x:1")).isEqualTo("до смены");
+            assertThat(vaultService.privateKey()).isEqualTo(privateKey);
             return null;
         });
     }
@@ -164,6 +160,19 @@ class VaultServiceTest {
                     .isInstanceOf(WrongVaultPasswordException.class);
             vaultService.lock();
             vaultService.unlock("old".toCharArray());
+            assertThat(vaultService.isUnlocked()).isTrue();
+            return null;
+        });
+    }
+
+    @Test
+    void eraseRemovesKeysAndLocks() {
+        as(() -> {
+            vaultService.setup("p".toCharArray());
+            vaultService.erase();
+            assertThat(vaultService.hasVault()).isFalse();
+            assertThat(vaultService.isUnlocked()).isFalse();
+            vaultService.setup("new".toCharArray());
             assertThat(vaultService.isUnlocked()).isTrue();
             return null;
         });

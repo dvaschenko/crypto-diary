@@ -51,21 +51,13 @@
             <column name="TEMPLATE_ID"/>
         </createIndex>
 
-        <addColumn tableName="ENTRY">
-            <column name="TEMPLATE_ID" type="UUID"/>
-        </addColumn>
-        <addForeignKeyConstraint baseTableName="ENTRY" baseColumnNames="TEMPLATE_ID"
-                                 constraintName="FK_ENTRY_ON_TEMPLATE" referencedTableName="PRACTICE_TEMPLATE"
-                                 referencedColumnNames="ID"/>
-        <addColumn tableName="BLOCK">
-            <column name="ROW_INDEX" type="INT"/>
-            <column name="COLUMN_ID" type="UUID"/>
-        </addColumn>
-        <addForeignKeyConstraint baseTableName="BLOCK" baseColumnNames="COLUMN_ID"
-                                 constraintName="FK_BLOCK_ON_COLUMN" referencedTableName="PRACTICE_COLUMN"
-                                 referencedColumnNames="ID"/>
+        <sql>
+            CREATE UNIQUE INDEX IDX_PRACTICE_TEMPLATE_BUILTIN_CODE ON PRACTICE_TEMPLATE (CODE) WHERE BUILT_IN;
+            CREATE UNIQUE INDEX IDX_PRACTICE_COLUMN_CODE ON PRACTICE_COLUMN (TEMPLATE_ID, CODE) WHERE CODE IS NOT NULL
+        </sql>
     </changeSet>
 
+    <!-- Open templates only: built-in ones and shared copies; private templates are sealed documents. -->
     <!-- Built-in practices. Names and column titles come from messages by code. -->
     <changeSet id="2" author="diary">
         <insert tableName="PRACTICE_TEMPLATE">

@@ -4,11 +4,12 @@ import com.company.diary.crypto.ArgonParams;
 import com.company.diary.crypto.CryptoException;
 import com.company.diary.crypto.CryptoService;
 import com.company.diary.crypto.Sealed;
-import com.company.diary.entity.Block;
-import com.company.diary.entity.MoodCheckIn;
-import com.company.diary.entity.SecretText;
+import com.company.diary.crypto.X25519KeyPair;
+import com.company.diary.entity.PracticeTemplate;
+import com.company.diary.entity.SealedDocument;
 import com.company.diary.entity.User;
-import com.company.diary.entity.UserVault;
+import com.company.diary.entity.UserKeys;
+import io.jmix.core.SaveContext;
 import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.security.CurrentAuthentication;
 import org.springframework.context.ApplicationEventPublisher;
@@ -27,8 +28,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * The current user's secret-password vault: one random data key per user,
- * stored wrapped by a key derived from the secret password.
+ * The current user's "safe": an X25519 key pair. Anyone may seal to the public key; the private key,
+ * wrapped by a key derived from the secret password, is in memory only while the diary is open.
  */
 @Service
 public class VaultService {
@@ -36,6 +37,7 @@ public class VaultService {
     private static final int FREE_ATTEMPTS = 5;
     private static final Duration FIRST_PAUSE = Duration.ofSeconds(30);
     private static final Duration MAX_PAUSE = Duration.ofMinutes(15);
+    private static final int FORMAT_VERSION = 1;
 
     private record Failures(int count, Instant blockedUntil) {
     }
@@ -63,25 +65,29 @@ public class VaultService {
         this.events = events;
     }
 
+    /** Whether the user has set the secret password (and so has keys). */
     public boolean hasVault() {
-        return loadVault().isPresent();
+        return loadKeys().isPresent();
     }
 
     public void setup(final char[] password) {
         if (hasVault()) {
-            throw new IllegalStateException("Vault already exists");
+            Arrays.fill(password, '\0');
+            throw new IllegalStateException("Keys already exist");
         }
         User user = currentUser();
-        byte[] dataKey = crypto.randomBytes(32);
+        X25519KeyPair pair = crypto.generateX25519();
         try {
-            UserVault vault = dataManager.create(UserVault.class);
-            vault.setUser(user);
-            wrap(vault, dataKey, password, properties.argonParams());
-            dataManager.save(vault);
-            keyStore.put(user.getId(), dataKey);
+            UserKeys keys = dataManager.create(UserKeys.class);
+            keys.setUser(user);
+            keys.setPublicKey(pair.publicKey());
+            keys.setFormatVersion(FORMAT_VERSION);
+            wrap(keys, pair.privateKey(), password, properties.argonParams());
+            dataManager.save(keys);
+            keyStore.put(user.getId(), pair.privateKey());
             publish(user.getId(), false);
         } finally {
-            Arrays.fill(dataKey, (byte) 0);
+            Arrays.fill(pair.privateKey(), (byte) 0);
             Arrays.fill(password, '\0');
         }
     }
@@ -90,10 +96,10 @@ public class VaultService {
         UUID userId = currentUser().getId();
         try {
             checkThrottle(userId);
-            UserVault vault = loadVault().orElseThrow(() -> new IllegalStateException("No vault"));
-            byte[] dataKey = unwrap(vault, password);
-            keyStore.put(userId, dataKey);
-            Arrays.fill(dataKey, (byte) 0);
+            UserKeys keys = loadKeys().orElseThrow(() -> new IllegalStateException("No keys"));
+            byte[] privateKey = unwrap(keys, password);
+            keyStore.put(userId, privateKey);
+            Arrays.fill(privateKey, (byte) 0);
             failures.remove(userId);
             publish(userId, false);
         } catch (WrongVaultPasswordException e) {
@@ -104,6 +110,7 @@ public class VaultService {
         }
     }
 
+    /** "Hide all": wipes the private key; every open tab of the user hides what it shows. */
     public void lock() {
         UUID userId = currentUser().getId();
         if (keyStore.remove(userId)) {
@@ -121,21 +128,22 @@ public class VaultService {
 
     public void changePassword(final char[] oldPassword, final char[] newPassword) {
         UUID userId = currentUser().getId();
-        UserVault vault = loadVault().orElseThrow(() -> new IllegalStateException("No vault"));
         try {
+            UserKeys keys = loadKeys().orElseThrow(() -> new IllegalStateException("No keys"));
             checkThrottle(userId);
-            byte[] dataKey;
+            byte[] privateKey;
             try {
-                dataKey = unwrap(vault, oldPassword);
+                privateKey = unwrap(keys, oldPassword);
             } catch (WrongVaultPasswordException e) {
                 registerFailure(userId);
                 throw e;
             }
+            failures.remove(userId);
             try {
-                wrap(vault, dataKey, newPassword, properties.argonParams());
-                dataManager.save(vault);
+                wrap(keys, privateKey, newPassword, properties.argonParams());
+                dataManager.save(keys);
             } finally {
-                Arrays.fill(dataKey, (byte) 0);
+                Arrays.fill(privateKey, (byte) 0);
             }
         } finally {
             Arrays.fill(oldPassword, '\0');
@@ -144,119 +152,62 @@ public class VaultService {
     }
 
     /**
-     * Forgets the secret password: every locked text (blocks, mood notes) of the current user becomes "lost".
+     * "Erase diary": deletes every sealed document of the user, their shared template copies and the keys,
+     * in one transaction. Afterwards a new secret password can be set.
      */
-    public void reset() {
+    public void erase() {
         User user = currentUser();
-        dataManager.load(Block.class)
-                .query("e.entry.owner.id = ?1 and e.content.locked = true", user.getId())
-                .list()
-                .forEach(block -> {
-                    markLost(block.getContent());
-                    dataManager.save(block);
-                });
-        dataManager.load(MoodCheckIn.class)
-                .query("e.owner.id = ?1 and e.note.locked = true", user.getId())
-                .list()
-                .forEach(checkIn -> {
-                    markLost(checkIn.getNote());
-                    dataManager.save(checkIn);
-                });
-        loadVault().ifPresent(dataManager::remove);
+        SaveContext context = new SaveContext();
+        dataManager.load(SealedDocument.class).query("e.owner.id = ?1", user.getId()).list()
+                .forEach(context::removing);
+        dataManager.load(PracticeTemplate.class).query("e.owner.id = ?1 and e.builtIn = false", user.getId()).list()
+                .forEach(context::removing);
+        loadKeys().ifPresent(context::removing);
+        dataManager.save(context);
         failures.remove(user.getId());
         if (keyStore.remove(user.getId())) {
             publish(user.getId(), true);
         }
     }
 
-    /**
-     * Encrypts {@code plain} into {@code text}; the plaintext is never stored in the entity.
-     */
-    public void seal(final SecretText text, final String plain, final String aad) {
-        byte[] key = requireKey();
-        try {
-            Sealed sealed = crypto.encrypt(key, plain.getBytes(StandardCharsets.UTF_8),
-                    aad.getBytes(StandardCharsets.UTF_8));
-            text.setLocked(true);
-            text.setLost(false);
-            text.setPlain(null);
-            text.setCipher(sealed.cipher());
-            text.setNonce(sealed.nonce());
-        } finally {
-            Arrays.fill(key, (byte) 0);
-        }
+    /** The public key documents are sealed to; available while the diary is hidden. */
+    public byte[] publicKey() {
+        return loadKeys().map(UserKeys::getPublicKey)
+                .orElseThrow(() -> new IllegalStateException("No keys"));
     }
 
-    public String reveal(final SecretText text, final String aad) {
-        byte[] key = requireKey();
-        try {
-            byte[] plain = crypto.decrypt(key, new Sealed(text.getCipher(), text.getNonce()),
-                    aad.getBytes(StandardCharsets.UTF_8));
-            return new String(plain, StandardCharsets.UTF_8);
-        } finally {
-            Arrays.fill(key, (byte) 0);
-        }
-    }
-
-    /**
-     * Removes the lock from a text: decrypts it back into {@code plain}.
-     */
-    public void unlockBlockText(final SecretText text, final String aad) {
-        String plain = reveal(text, aad);
-        text.setLocked(false);
-        text.setCipher(null);
-        text.setNonce(null);
-        text.setPlain(plain);
-    }
-
-    public String blockAad(final Block block) {
-        int keyVersion = loadVault().map(UserVault::getKeyVersion).orElse(1);
-        return "Block:" + block.getId() + ":" + keyVersion;
-    }
-
-    public String moodAad(final MoodCheckIn checkIn) {
-        int keyVersion = loadVault().map(UserVault::getKeyVersion).orElse(1);
-        return "MoodCheckIn:" + checkIn.getId() + ":" + keyVersion;
-    }
-
-    private static void markLost(final SecretText text) {
-        text.setLost(true);
-        text.setCipher(null);
-        text.setNonce(null);
-        text.setPlain(null);
+    /** A copy of the private key; the caller wipes it. Throws {@link VaultLockedException} while hidden. */
+    public byte[] privateKey() {
+        return keyStore.get(currentUser().getId()).orElseThrow(VaultLockedException::new);
     }
 
     private void publish(final UUID userId, final boolean locked) {
         events.publishEvent(new VaultStateChangedEvent(this, userId, locked));
     }
 
-    private byte[] requireKey() {
-        return keyStore.get(currentUser().getId()).orElseThrow(VaultLockedException::new);
-    }
-
-    private void wrap(final UserVault vault, final byte[] dataKey, final char[] password, final ArgonParams params) {
+    private void wrap(final UserKeys keys, final byte[] privateKey, final char[] password, final ArgonParams params) {
         byte[] salt = crypto.randomBytes(16);
         byte[] kek = derive(password, salt, params);
         try {
-            Sealed sealed = crypto.encrypt(kek, dataKey, wrapAad(vault.getUser()));
-            vault.setSalt(salt);
-            vault.setWrappedKey(sealed.cipher());
-            vault.setWrapNonce(sealed.nonce());
-            vault.setArgonMemoryKib(params.memoryKib());
-            vault.setArgonIterations(params.iterations());
-            vault.setArgonParallelism(params.parallelism());
+            Sealed sealed = crypto.encrypt(kek, privateKey, wrapAad(currentUser()));
+            keys.setSalt(salt);
+            keys.setWrappedPrivateKey(sealed.cipher());
+            keys.setWrapNonce(sealed.nonce());
+            keys.setArgonMemoryKib(params.memoryKib());
+            keys.setArgonIterations(params.iterations());
+            keys.setArgonParallelism(params.parallelism());
         } finally {
             Arrays.fill(kek, (byte) 0);
         }
     }
 
-    private byte[] unwrap(final UserVault vault, final char[] password) {
-        ArgonParams params = new ArgonParams(vault.getArgonMemoryKib(), vault.getArgonIterations(),
-                vault.getArgonParallelism());
-        byte[] kek = derive(password, vault.getSalt(), params);
+    private byte[] unwrap(final UserKeys keys, final char[] password) {
+        ArgonParams params = new ArgonParams(keys.getArgonMemoryKib(), keys.getArgonIterations(),
+                keys.getArgonParallelism());
+        byte[] kek = derive(password, keys.getSalt(), params);
         try {
-            return crypto.decrypt(kek, new Sealed(vault.getWrappedKey(), vault.getWrapNonce()),
-                    wrapAad(vault.getUser()));
+            return crypto.decrypt(kek, new Sealed(keys.getWrappedPrivateKey(), keys.getWrapNonce()),
+                    wrapAad(currentUser()));
         } catch (CryptoException e) {
             throw new WrongVaultPasswordException();
         } finally {
@@ -277,13 +228,13 @@ public class VaultService {
         }
     }
 
-    private byte[] wrapAad(final User user) {
-        return wrapAadText(user).getBytes(StandardCharsets.UTF_8);
+    /** AAD the private key is wrapped with; part of the export so the key can be unwrapped elsewhere. */
+    public String wrapAadText(final User user) {
+        return "keys:" + user.getId();
     }
 
-    /** AAD the data key is wrapped with; part of the export so the key can be unwrapped elsewhere. */
-    public String wrapAadText(final User user) {
-        return "vault:" + user.getId();
+    private byte[] wrapAad(final User user) {
+        return wrapAadText(user).getBytes(StandardCharsets.UTF_8);
     }
 
     private void checkThrottle(final UUID userId) {
@@ -305,8 +256,8 @@ public class VaultService {
         });
     }
 
-    private Optional<UserVault> loadVault() {
-        return dataManager.load(UserVault.class)
+    private Optional<UserKeys> loadKeys() {
+        return dataManager.load(UserKeys.class)
                 .query("e.user.id = ?1", currentUser().getId())
                 .optional();
     }

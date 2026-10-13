@@ -8,9 +8,7 @@ import io.jmix.core.FetchMode;
 import io.jmix.core.FetchPlan;
 import io.jmix.core.FluentLoader;
 import io.jmix.core.Messages;
-import io.jmix.core.SaveContext;
 import io.jmix.core.security.CurrentAuthentication;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.Comparator;
@@ -27,21 +25,20 @@ public class PracticeService {
     private final DataManager dataManager;
     private final Messages messages;
     private final CurrentAuthentication currentAuthentication;
-    private final JdbcTemplate jdbc;
 
     public PracticeService(final DataManager dataManager, final Messages messages,
-                           final CurrentAuthentication currentAuthentication, final JdbcTemplate jdbc) {
+                           final CurrentAuthentication currentAuthentication) {
         this.dataManager = dataManager;
         this.messages = messages;
         this.currentAuthentication = currentAuthentication;
-        this.jdbc = jdbc;
     }
 
     public List<PracticeTemplate> library(final PracticeTab tab) {
         String where = switch (tab) {
             case BUILT_IN -> "e.builtIn = true";
             case SHARED -> "e.shared = true and e.builtIn = false and e.owner.id <> :me";
-            case MINE -> "e.builtIn = false and e.owner.id = :me";
+            // private templates are sealed documents, see the diary cache
+            case MINE -> throw new IllegalArgumentException("Private templates are not entities");
         };
         FluentLoader.ByQuery<PracticeTemplate> loader = dataManager.load(PracticeTemplate.class)
                 .query("select e from PracticeTemplate e where e.archived = false and " + where
@@ -83,45 +80,6 @@ public class PracticeService {
                 .filter(c -> !Boolean.TRUE.equals(c.getArchived()))
                 .sorted(Comparator.comparing(PracticeColumn::getPosition))
                 .toList();
-    }
-
-    /** A private, editable copy; built-in texts are written out in the current language. */
-    public PracticeTemplate copyToMine(final PracticeTemplate source) {
-        PracticeTemplate copy = dataManager.create(PracticeTemplate.class);
-        copy.setName(messages.formatMessage(MESSAGES, "copyName", displayName(source)));
-        copy.setDescription(description(source));
-        copy.setRowCount(source.getRowCount());
-        copy.setShared(false);
-        SaveContext context = new SaveContext().saving(copy);
-        int position = 0;
-        for (PracticeColumn sourceColumn : activeColumns(source)) {
-            PracticeColumn column = dataManager.create(PracticeColumn.class);
-            column.setTemplate(copy);
-            column.setPosition(position++);
-            column.setTitle(columnTitle(sourceColumn));
-            column.setHint(columnHint(sourceColumn));
-            context.saving(column);
-        }
-        return dataManager.save(context).get(copy);
-    }
-
-    /**
-     * Deletes a template nobody has filled in; otherwise archives it so existing answers keep their columns.
-     *
-     * @return true if deleted, false if archived
-     */
-    public boolean deleteOrArchive(final PracticeTemplate template) {
-        Integer uses = jdbc.queryForObject("select count(*) from ENTRY where TEMPLATE_ID = ?", Integer.class,
-                template.getId());
-        PracticeTemplate fresh = dataManager.load(PracticeTemplate.class).id(template.getId()).one();
-        if (uses != null && uses > 0) {
-            fresh.setArchived(true);
-            fresh.setShared(false);
-            dataManager.save(fresh);
-            return false;
-        }
-        dataManager.remove(fresh);
-        return true;
     }
 
     private User currentUser() {

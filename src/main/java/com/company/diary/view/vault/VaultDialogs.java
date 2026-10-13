@@ -181,7 +181,7 @@ public class VaultDialogs {
         word.setValueChangeMode(ValueChangeMode.EAGER);
         dialog.add(word);
         Button ok = new Button(msg("reset.ok"), e -> {
-            vaultService.reset();
+            vaultService.erase();
             dialog.close();
             onDone.run();
         });
