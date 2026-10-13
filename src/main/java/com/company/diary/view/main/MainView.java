@@ -12,8 +12,6 @@ import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.UI;
-import com.vaadin.flow.component.KeyModifier;
-import com.vaadin.flow.component.Shortcuts;
 import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import io.jmix.flowui.kit.component.button.JmixButton;
@@ -82,9 +80,7 @@ public class MainView extends StandardMainView {
         getElement().executeJs("return !!(window.diaryPrivacy && window.diaryPrivacy.read().paranoid)")
                 .then(Boolean.class, on -> ParanoidMode.set(ui, Boolean.TRUE.equals(on)));
 
-        // "Hide all" from anywhere; it never opens anything
-        Shortcuts.addShortcutListener(this, vaultService::lock, Key.KEY_H, KeyModifier.CONTROL, KeyModifier.SHIFT)
-                .listenOn(this);
+        // "Hide all" from anywhere (Ctrl+Shift+H) lives in the privacy script
     }
 
     @Subscribe(id = "vaultButton", subject = "clickListener")

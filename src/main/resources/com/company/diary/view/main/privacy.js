@@ -84,6 +84,15 @@
     }
   }, true);
   window.addEventListener('keyup', function (e) { if (e.key === 'Alt') { hide(); } }, true);
+
+  // Ctrl+Shift+H: "Hide all" from anywhere
+  window.addEventListener('keydown', function (e) {
+    if (e.ctrlKey && e.shiftKey && (e.code === 'KeyH' || e.key === 'H' || e.key === 'h') && window.diaryHideAll) {
+      e.preventDefault();
+      if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+      setTimeout(function () { window.diaryHideAll(); }, 150);
+    }
+  }, true);
   window.addEventListener('blur', hide);
 
   var lastPing = Date.now();
