@@ -53,7 +53,7 @@ public interface DiaryUserRole {
     void emotionTag();
 
     @ViewPolicy(viewIds = {"Entry.list", "Entry.detail", "PracticeTemplate.library", "PracticeTemplate.detail",
-            "MoodCheckIn.list"})
-    @MenuPolicy(menuIds = {"Entry.list", "PracticeTemplate.library", "MoodCheckIn.list"})
+            "MoodCheckIn.list", "Settings"})
+    @MenuPolicy(menuIds = {"Entry.list", "PracticeTemplate.library", "MoodCheckIn.list", "Settings"})
     void views();
 }

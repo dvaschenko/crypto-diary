@@ -5,6 +5,7 @@
         <item view="Entry.list" title="msg://com.company.diary.view.entry/EntryListView.title"/>
         <item view="PracticeTemplate.library" title="msg://com.company.diary.view.practice/PracticeLibraryView.title"/>
         <item view="MoodCheckIn.list" title="msg://com.company.diary.view.mood/MoodView.title"/>
+        <item view="Settings" title="msg://com.company.diary.view.settings/SettingsView.title"/>
         <item view="User.list" title="msg://com.company.diary.view.user/UserListView.title"/>
     </menu>
 
