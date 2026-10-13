@@ -59,7 +59,7 @@ public class WelcomeView extends StandardView {
     @Subscribe
     public void onBeforeShow(final BeforeShowEvent event) {
         if (vaultService.hasVault()) {
-            getUI().ifPresent(ui -> ui.navigate(""));
+            getUI().ifPresent(ui -> ui.navigate("entries"));
             return;
         }
         showIntro();
@@ -182,7 +182,7 @@ public class WelcomeView extends StandardView {
         vaultService.setup(password.toCharArray());
         phrase = null;
         ownPassword = null;
-        getUI().ifPresent(ui -> ui.navigate(""));
+        getUI().ifPresent(ui -> ui.navigate("entries"));
     }
 
     /** Words match ignoring case, letter ё/е and how they are separated (spaces, hyphens). */
