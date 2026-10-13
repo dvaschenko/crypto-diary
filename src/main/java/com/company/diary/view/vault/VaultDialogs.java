@@ -1,24 +1,27 @@
 package com.company.diary.view.vault;
 
+import com.company.diary.vault.PassphraseService;
+import com.company.diary.vault.PasswordCheck;
 import com.company.diary.vault.VaultService;
 import com.company.diary.vault.VaultThrottledException;
 import com.company.diary.vault.WrongVaultPasswordException;
 import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.button.Button;
 import com.vaadin.flow.component.button.ButtonVariant;
-import com.vaadin.flow.component.checkbox.Checkbox;
 import com.vaadin.flow.component.dialog.Dialog;
 import com.vaadin.flow.component.orderedlayout.VerticalLayout;
-import com.vaadin.flow.component.textfield.PasswordField;
 import com.vaadin.flow.component.textfield.TextField;
 import com.vaadin.flow.data.value.ValueChangeMode;
 import io.jmix.core.Messages;
+import io.jmix.core.security.CurrentAuthentication;
 import io.jmix.flowui.Dialogs;
 import io.jmix.flowui.action.DialogAction;
 import org.springframework.stereotype.Component;
 
 /**
- * "Set secret password" and "Open diary" dialogs.
+ * "Open diary", "Change secret password" and "Erase diary" dialogs. Setting the password first happens
+ * in the welcome wizard.
  */
 @Component
 public class VaultDialogs {
@@ -26,70 +29,40 @@ public class VaultDialogs {
     private static final String GROUP = "com.company.diary.view.vault";
 
     private final VaultService vaultService;
+    private final PassphraseService passphraseService;
     private final Messages messages;
     private final Dialogs jmixDialogs;
+    private final CurrentAuthentication currentAuthentication;
 
-    public VaultDialogs(final VaultService vaultService, final Messages messages, final Dialogs jmixDialogs) {
+    public VaultDialogs(final VaultService vaultService, final PassphraseService passphraseService,
+                        final Messages messages, final Dialogs jmixDialogs,
+                        final CurrentAuthentication currentAuthentication) {
         this.vaultService = vaultService;
+        this.passphraseService = passphraseService;
         this.messages = messages;
         this.jmixDialogs = jmixDialogs;
+        this.currentAuthentication = currentAuthentication;
     }
 
-    public void ensureUnlocked(final Runnable onUnlocked) {
+    /** Runs {@code onOpened} once the diary is open: right away, after the password, or after the wizard. */
+    public void ensureUnlocked(final Runnable onOpened) {
         if (vaultService.isUnlocked()) {
-            onUnlocked.run();
+            onOpened.run();
         } else if (vaultService.hasVault()) {
-            openUnlock(onUnlocked);
+            openUnlock(onOpened);
         } else {
-            openSetup(onUnlocked);
+            UI.getCurrent().navigate("welcome");
         }
     }
 
-    public void openSetup(final Runnable onDone) {
-        Dialog dialog = new Dialog();
-        dialog.setHeaderTitle(msg("setup.header"));
-        PasswordField password = new PasswordField(msg("setup.password"));
-        password.setHelperText(msg("setup.hint"));
-        password.setWidthFull();
-        PasswordField repeat = new PasswordField(msg("setup.repeat"));
-        repeat.setWidthFull();
-        Checkbox understand = new Checkbox(msg("setup.understand"));
-        VerticalLayout content = new VerticalLayout(password, repeat, understand);
-        content.setPadding(false);
-        content.setWidth("24em");
-        dialog.add(content);
-
-        Button ok = new Button(msg("ok"), e -> {
-            if (password.getValue().isEmpty()) {
-                password.setInvalid(true);
-                password.setErrorMessage(msg("setup.empty"));
-            } else if (!password.getValue().equals(repeat.getValue())) {
-                repeat.setInvalid(true);
-                repeat.setErrorMessage(msg("setup.mismatch"));
-            } else {
-                vaultService.setup(password.getValue().toCharArray());
-                password.clear();
-                repeat.clear();
-                dialog.close();
-                onDone.run();
-            }
-        });
-        ok.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        ok.setEnabled(false);
-        understand.addValueChangeListener(e -> ok.setEnabled(e.getValue()));
-        dialog.getFooter().add(new Button(msg("cancel"), e -> dialog.close()), ok);
-        dialog.open();
-        password.focus();
-    }
-
-    public void openUnlock(final Runnable onDone) {
-        Dialog dialog = new Dialog();
-        dialog.setHeaderTitle(msg("unlock.header"));
-        PasswordField password = new PasswordField(msg("setup.password"));
-        password.setWidth("20em");
+    public Dialog openUnlock(final Runnable onDone) {
+        Dialog dialog = dialog(msg("unlock.header"));
+        TextField password = SecretField.create(msg("unlock.password"), "vault-password");
+        password.setHelperText(msg("noBrowserSave"));
+        password.setWidth("22em");
         dialog.add(password);
 
-        Button ok = new Button(msg("ok"), e -> {
+        Button ok = new Button(msg("unlock.ok"), e -> {
             try {
                 vaultService.unlock(password.getValue().toCharArray());
                 password.clear();
@@ -101,41 +74,47 @@ public class VaultDialogs {
                 password.setErrorMessage(msg("unlock.wrong"));
             } catch (VaultThrottledException ex) {
                 password.setInvalid(true);
-                password.setErrorMessage(String.format(msg("unlock.throttled"),
+                password.setErrorMessage(messages.formatMessage(GROUP, "unlock.throttled",
                         Math.max(1, ex.getRetryAfter().toSeconds())));
             }
         });
+        ok.setId("vault-unlock-ok");
         ok.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
         ok.addClickShortcut(Key.ENTER);
-        dialog.getFooter().add(new Button(msg("cancel"), e -> dialog.close()), ok);
+        dialog.getFooter().add(cancel(dialog), ok);
         dialog.open();
         password.focus();
+        return dialog;
     }
 
-    public void openChangePassword(final Runnable onDone) {
-        Dialog dialog = new Dialog();
-        dialog.setHeaderTitle(msg("change.header"));
-        PasswordField old = new PasswordField(msg("change.old"));
-        old.setId("vault-old");
-        PasswordField password = new PasswordField(msg("change.new"));
-        password.setId("vault-new");
-        PasswordField repeat = new PasswordField(msg("setup.repeat"));
-        repeat.setId("vault-repeat");
+    public Dialog openChangePassword(final Runnable onDone) {
+        Dialog dialog = dialog(msg("change.header"));
+        TextField old = SecretField.create(msg("change.old"), "vault-old");
+        TextField password = SecretField.create(msg("change.new"), "vault-new");
+        TextField repeat = SecretField.create(msg("repeat"), "vault-repeat");
         VerticalLayout content = new VerticalLayout(old, password, repeat);
         content.setPadding(false);
         content.setWidth("24em");
-        content.getChildren().forEach(c -> ((PasswordField) c).setWidthFull());
+        old.setWidthFull();
+        password.setWidthFull();
+        repeat.setWidthFull();
+        password.addValueChangeListener(e -> {
+            PasswordCheck check = passphraseService.check(e.getValue(), currentAuthentication.getLocale());
+            password.setHelperText(check.strongEnough() ? msg("strength.ok") : msg("strength.weak"));
+        });
         dialog.add(content);
 
         Button ok = new Button(msg("ok"), e -> {
             old.setInvalid(false);
+            password.setInvalid(false);
             repeat.setInvalid(false);
-            if (password.getValue().isEmpty()) {
+            PasswordCheck check = passphraseService.check(password.getValue(), currentAuthentication.getLocale());
+            if (!check.strongEnough()) {
                 password.setInvalid(true);
-                password.setErrorMessage(msg("setup.empty"));
+                password.setErrorMessage(weakMessage(check));
             } else if (!password.getValue().equals(repeat.getValue())) {
                 repeat.setInvalid(true);
-                repeat.setErrorMessage(msg("setup.mismatch"));
+                repeat.setErrorMessage(msg("mismatch"));
             } else {
                 try {
                     vaultService.changePassword(old.getValue().toCharArray(), password.getValue().toCharArray());
@@ -150,48 +129,68 @@ public class VaultDialogs {
                     old.setErrorMessage(msg("unlock.wrong"));
                 } catch (VaultThrottledException ex) {
                     old.setInvalid(true);
-                    old.setErrorMessage(String.format(msg("unlock.throttled"),
+                    old.setErrorMessage(messages.formatMessage(GROUP, "unlock.throttled",
                             Math.max(1, ex.getRetryAfter().toSeconds())));
                 }
             }
         });
         ok.setId("vault-change-ok");
         ok.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
-        dialog.getFooter().add(new Button(msg("cancel"), e -> dialog.close()), ok);
+        dialog.getFooter().add(cancel(dialog), ok);
         dialog.open();
         old.focus();
+        return dialog;
     }
 
-    public void openReset(final Runnable onDone) {
+    /** Two steps: a confirmation, then the word "ERASE" typed by hand. */
+    public void openErase(final Runnable onDone) {
         jmixDialogs.createOptionDialog()
-                .withHeader(msg("reset.header"))
-                .withText(msg("reset.text"))
+                .withHeader(msg("erase.header"))
+                .withText(msg("erase.text"))
                 .withActions(
-                        new DialogAction(DialogAction.Type.YES).withHandler(e -> openResetWord(onDone)),
+                        new DialogAction(DialogAction.Type.YES).withHandler(e -> openEraseWord(onDone)),
                         new DialogAction(DialogAction.Type.NO))
                 .open();
     }
 
-    private void openResetWord(final Runnable onDone) {
-        Dialog dialog = new Dialog();
-        dialog.setHeaderTitle(msg("reset.header"));
-        TextField word = new TextField(String.format(msg("reset.typeWord"), msg("reset.word")));
-        word.setId("vault-reset-word");
+    public String weakMessage(final PasswordCheck check) {
+        String base = messages.formatMessage(GROUP, "strength.tooWeak", Math.round(check.entropyBits()),
+                Math.round(PassphraseService.MIN_BITS));
+        return check.hint().isBlank() ? base : base + " " + check.hint();
+    }
+
+    private Dialog openEraseWord(final Runnable onDone) {
+        Dialog dialog = dialog(msg("erase.header"));
+        TextField word = new TextField(messages.formatMessage(GROUP, "erase.typeWord", msg("erase.word")));
+        word.setId("vault-erase-word");
         word.setWidth("24em");
         word.setValueChangeMode(ValueChangeMode.EAGER);
         dialog.add(word);
-        Button ok = new Button(msg("reset.ok"), e -> {
+        Button ok = new Button(msg("erase.ok"), e -> {
             vaultService.erase();
             dialog.close();
             onDone.run();
         });
-        ok.setId("vault-reset-ok");
+        ok.setId("vault-erase-ok");
         ok.addThemeVariants(ButtonVariant.LUMO_ERROR, ButtonVariant.LUMO_PRIMARY);
         ok.setEnabled(false);
-        word.addValueChangeListener(e -> ok.setEnabled(e.getValue().strip().equals(msg("reset.word"))));
-        dialog.getFooter().add(new Button(msg("cancel"), e -> dialog.close()), ok);
+        word.addValueChangeListener(e -> ok.setEnabled(e.getValue().strip().equals(msg("erase.word"))));
+        dialog.getFooter().add(cancel(dialog), ok);
         dialog.open();
         word.focus();
+        return dialog;
+    }
+
+    private static Dialog dialog(final String header) {
+        Dialog dialog = new Dialog();
+        dialog.setHeaderTitle(header);
+        // a stray click outside must not throw away what was typed
+        dialog.setCloseOnOutsideClick(false);
+        return dialog;
+    }
+
+    private Button cancel(final Dialog dialog) {
+        return new Button(msg("cancel"), e -> dialog.close());
     }
 
     private String msg(final String key) {

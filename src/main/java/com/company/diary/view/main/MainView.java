@@ -7,6 +7,10 @@ import org.springframework.context.event.EventListener;
 import com.company.diary.view.vault.VaultDialogs;
 import io.jmix.flowui.Notifications;
 import com.vaadin.flow.component.ClickEvent;
+import com.vaadin.flow.component.Key;
+import com.vaadin.flow.component.KeyModifier;
+import com.vaadin.flow.component.Shortcuts;
+import com.vaadin.flow.component.button.ButtonVariant;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import io.jmix.flowui.kit.component.button.JmixButton;
 import io.jmix.flowui.view.Subscribe;
@@ -52,6 +56,12 @@ public class MainView extends StandardMainView {
     @Subscribe
     public void onReady(final ReadyEvent event) {
         refreshVaultButton();
+        // "Hide all" from anywhere; it never opens anything
+        Shortcuts.addShortcutListener(this, () -> {
+            if (vaultService.isUnlocked()) {
+                vaultService.lock();
+            }
+        }, Key.KEY_H, KeyModifier.CONTROL, KeyModifier.SHIFT).listenOn(this);
     }
 
     @Subscribe(id = "vaultButton", subject = "clickListener")
@@ -70,8 +80,17 @@ public class MainView extends StandardMainView {
 
     private void refreshVaultButton() {
         boolean unlocked = vaultService.isUnlocked();
-        vaultButton.setIcon(unlocked ? VaadinIcon.UNLOCK.create() : VaadinIcon.LOCK.create());
-        vaultButton.setTooltipText(messages.getMessage(getClass(), unlocked ? "vault.unlocked" : "vault.locked"));
+        vaultButton.setVisible(unlocked || vaultService.hasVault());
+        vaultButton.setText(messages.getMessage(getClass(), unlocked ? "hideAll" : "open"));
+        vaultButton.setIcon(unlocked ? VaadinIcon.EYE_SLASH.create() : VaadinIcon.LOCK.create());
+        vaultButton.setTooltipText(messages.getMessage(getClass(), unlocked ? "hideAll.tooltip" : "open.tooltip"));
+        if (unlocked) {
+            vaultButton.addClassName("diary-hide-all");
+            vaultButton.removeThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        } else {
+            vaultButton.removeClassName("diary-hide-all");
+            vaultButton.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
+        }
     }
 
     @Install(to = "userMenu", subject = "buttonRenderer")

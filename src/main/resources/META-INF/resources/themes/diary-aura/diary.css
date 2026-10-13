@@ -10,3 +10,31 @@
     border-radius: var(--lumo-border-radius-l, 0.75rem);
     padding: var(--lumo-space-m, 1rem);
 }
+
+/* Secret password: hidden characters without type=password, so browsers do not offer to save it */
+.diary-secret input {
+    -webkit-text-security: disc;
+    font-family: monospace;
+}
+
+.diary-phrase {
+    font-family: monospace;
+    font-size: 1.4em;
+    letter-spacing: 0.02em;
+    padding: var(--lumo-space-m, 1rem);
+    border-radius: var(--lumo-border-radius-l, 0.75rem);
+    background: var(--lumo-contrast-5pct, rgba(0, 0, 0, 0.05));
+    word-break: break-word;
+}
+
+.diary-warning {
+    color: var(--lumo-error-text-color, #b00020);
+    font-weight: 600;
+}
+
+/* "Hide all": bright and always visible */
+.diary-hide-all {
+    background: var(--lumo-error-color, #d32f2f) !important;
+    color: white !important;
+    font-weight: 700;
+}
