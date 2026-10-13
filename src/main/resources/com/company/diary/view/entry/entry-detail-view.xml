@@ -32,6 +32,7 @@
         <hbox id="detailActions" alignItems="BASELINE">
             <button id="addBlockButton" text="msg://addBlock" icon="PLUS"/>
             <button id="addRowButton" text="msg://addRow" icon="PLUS" visible="false"/>
+            <button id="moodButton" text="msg://moodButton.text" icon="SMILEY_O"/>
             <button id="saveAndCloseButton" action="saveAction"/>
             <button id="closeButton" action="closeAction"/>
             <span id="saveStatus"/>

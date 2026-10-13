@@ -7,12 +7,15 @@ import com.company.diary.entity.EntryKind;
 import com.company.diary.entity.PracticeColumn;
 import com.company.diary.entity.PracticeTemplate;
 import com.company.diary.practice.PracticeService;
+import com.company.diary.view.mood.MoodDialogs;
 import com.vaadin.flow.router.BeforeEnterEvent;
 import io.jmix.core.DataManager;
+import io.jmix.core.EntityStates;
 import io.jmix.core.FetchPlan;
 import com.company.diary.vault.VaultLockedException;
 import com.company.diary.vault.VaultService;
 import com.company.diary.vault.VaultUiEvent;
+import io.jmix.flowui.Notifications;
 import org.springframework.context.event.EventListener;
 import com.company.diary.view.main.MainView;
 import com.company.diary.view.vault.VaultDialogs;
@@ -70,6 +73,12 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
     private VaultService vaultService;
     @Autowired
     private VaultDialogs vaultDialogs;
+    @Autowired
+    private MoodDialogs moodDialogs;
+    @Autowired
+    private EntityStates entityStates;
+    @Autowired
+    private Notifications notifications;
     @Autowired
     private Dialogs dialogs;
     @Autowired
@@ -248,6 +257,18 @@ public class EntryDetailView extends StandardDetailView<Entry> implements BlockE
         block.getContent().setNonce(null);
         block.getContent().setPlain(plain);
         sealedText.remove(id);
+    }
+
+    /** Saves the entry first (a new one has nothing to link to yet), then opens the check-in dialog. */
+    @Subscribe(id = "moodButton", subject = "clickListener")
+    public void onMoodButtonClick(final ClickEvent<JmixButton> event) {
+        if (entityStates.isNew(getEditedEntity()) || hasUnsavedChanges()) {
+            saveNow();
+        }
+        if (!entityStates.isNew(getEditedEntity())) {
+            moodDialogs.open(getEditedEntity(), () -> notifications.create(
+                    messageBundle.getMessage("moodSaved")).show());
+        }
     }
 
     @Subscribe(id = "addBlockButton", subject = "clickListener")

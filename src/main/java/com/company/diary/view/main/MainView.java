@@ -4,7 +4,9 @@ import com.company.diary.entity.User;
 import com.company.diary.vault.VaultService;
 import com.company.diary.vault.VaultUiEvent;
 import org.springframework.context.event.EventListener;
+import com.company.diary.view.mood.MoodDialogs;
 import com.company.diary.view.vault.VaultDialogs;
+import io.jmix.flowui.Notifications;
 import com.vaadin.flow.component.ClickEvent;
 import com.vaadin.flow.component.icon.VaadinIcon;
 import io.jmix.flowui.kit.component.button.JmixButton;
@@ -42,6 +44,10 @@ public class MainView extends StandardMainView {
     private VaultService vaultService;
     @Autowired
     private VaultDialogs vaultDialogs;
+    @Autowired
+    private MoodDialogs moodDialogs;
+    @Autowired
+    private Notifications notifications;
 
     @ViewComponent
     private JmixButton vaultButton;
@@ -58,6 +64,12 @@ public class MainView extends StandardMainView {
         } else {
             vaultDialogs.ensureUnlocked(this::refreshVaultButton);
         }
+    }
+
+    @Subscribe(id = "moodButton", subject = "clickListener")
+    public void onMoodButtonClick(final ClickEvent<JmixButton> event) {
+        moodDialogs.open(null, () -> notifications.create(
+                messages.getMessage("com.company.diary.view.mood", "checkIn.saved")).show());
     }
 
     @EventListener
