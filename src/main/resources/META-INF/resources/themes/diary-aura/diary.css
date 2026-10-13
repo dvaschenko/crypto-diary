@@ -38,3 +38,24 @@
     color: white !important;
     font-weight: 700;
 }
+
+/* Focus mode: only the block being written is sharp */
+html.diary-focus-on .diary-editor .diary-block {
+    transition: filter 0.3s ease;
+}
+
+html.diary-focus-on .diary-editor .diary-block:not(:focus-within):not(:hover) {
+    filter: blur(5px);
+}
+
+/* The shutter: idle or page left — everything blurred until a key or a click */
+html.diary-shutter body {
+    filter: blur(16px);
+    transition: filter 0.15s ease;
+}
+
+/* A list item: a marker strip on the left */
+.diary-list-item {
+    border-left: 3px solid var(--lumo-primary-color, #1676f3);
+    padding-left: 0.4em;
+}

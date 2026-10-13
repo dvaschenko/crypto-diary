@@ -1,0 +1,72 @@
+// Diary privacy layer, runs once per page. Settings live in this browser only (localStorage).
+(function () {
+  if (window.__diaryPrivacy) { return; }
+  window.__diaryPrivacy = true;
+  var KEY = 'diary.privacy';
+  var DEFAULTS = { focus: true, shutterSec: 30, hideMin: 5, paranoid: false };
+  function read() {
+    try { return Object.assign({}, DEFAULTS, JSON.parse(localStorage.getItem(KEY) || '{}')); }
+    catch (e) { return Object.assign({}, DEFAULTS); }
+  }
+  var html = document.documentElement;
+  function apply() {
+    var s = read();
+    html.classList.toggle('diary-focus-on', !!s.focus);
+    html.classList.toggle('diary-paranoid', !!s.paranoid);
+  }
+  window.diaryPrivacy = {
+    read: read,
+    write: function (s) { try { localStorage.setItem(KEY, JSON.stringify(Object.assign(read(), s))); } catch (e) { } apply(); }
+  };
+
+  // no translation services, no spell checkers, no form history
+  html.setAttribute('translate', 'no');
+  html.classList.add('notranslate');
+  html.spellcheck = false;
+  function harden(root) {
+    if (!root.querySelectorAll) { return; }
+    root.querySelectorAll('input, textarea').forEach(function (e) {
+      e.spellcheck = false;
+      if (!e.hasAttribute('autocomplete')) { e.setAttribute('autocomplete', 'off'); }
+      e.setAttribute('autocorrect', 'off');
+    });
+  }
+  harden(document);
+  new MutationObserver(function (ms) {
+    ms.forEach(function (m) { m.addedNodes.forEach(function (n) { harden(n); }); });
+  }).observe(document.body, { childList: true, subtree: true });
+  apply();
+
+  // the shutter: blur everything when idle or when the page loses focus; a key or a click lifts it
+  var last = Date.now();
+  var active = false;
+  function shutter(on) { html.classList.toggle('diary-shutter', on); }
+  function lift() {
+    last = Date.now();
+    active = true;
+    window.__diaryHidden = false;
+    if (html.classList.contains('diary-shutter')) { shutter(false); }
+  }
+  ['keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, lift, true); });
+  window.addEventListener('mousemove', function () { last = Date.now(); active = true; }, true);
+  document.addEventListener('visibilitychange', function () { if (document.hidden) { shutter(true); } });
+  window.addEventListener('blur', function () { shutter(true); });
+
+  var lastPing = Date.now();
+  setInterval(function () {
+    var s = read();
+    var idle = (Date.now() - last) / 1000;
+    if (s.shutterSec > 0 && idle >= s.shutterSec) { shutter(true); }
+    // "Hide all" by itself after a while without activity
+    if (s.hideMin > 0 && idle >= s.hideMin * 60 && window.diaryHideAll && !window.__diaryHidden) {
+      window.__diaryHidden = true;
+      window.diaryHideAll();
+    }
+    // tell the server the user is still here, so it does not hide the diary meanwhile
+    if (active && Date.now() - lastPing >= 30000 && window.diaryActivity) {
+      active = false;
+      lastPing = Date.now();
+      window.diaryActivity();
+    }
+  }, 1000);
+})();

@@ -3,6 +3,7 @@ package com.company.diary;
 import com.google.common.base.Strings;
 import com.vaadin.flow.component.dependency.StyleSheet;
 import com.vaadin.flow.component.page.AppShellConfigurator;
+import com.vaadin.flow.server.AppShellSettings;
 import com.vaadin.flow.component.page.Push;
 import com.vaadin.flow.server.PWA;
 import com.vaadin.flow.theme.aura.Aura;
@@ -48,6 +49,13 @@ public class DiaryApplication implements AppShellConfigurator {
     @ConfigurationProperties("main.datasource.hikari")
     DataSource dataSource(final DataSourceProperties dataSourceProperties) {
         return dataSourceProperties.initializeDataSourceBuilder().build();
+    }
+
+    /** No page translation services, no referrers to other sites. */
+    @Override
+    public void configurePage(final AppShellSettings settings) {
+        settings.addMetaTag("google", "notranslate");
+        settings.addMetaTag("referrer", "no-referrer");
     }
 
     @EventListener

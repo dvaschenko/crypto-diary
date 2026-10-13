@@ -8,6 +8,7 @@ import com.company.diary.view.mood.MoodDialogs;
 import com.company.diary.view.vault.VaultDialogs;
 import io.jmix.flowui.Notifications;
 import com.vaadin.flow.component.ClickEvent;
+import com.vaadin.flow.component.ClientCallable;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.Shortcuts;
@@ -65,9 +66,16 @@ public class MainView extends StandardMainView {
                 messages.getMessage("com.company.diary.view.mood", "checkIn.saved")).show());
     }
 
+    private static final String PRIVACY_SCRIPT = readPrivacyScript();
+
     @Subscribe
     public void onReady(final ReadyEvent event) {
         refreshVaultButton();
+        getElement().executeJs(PRIVACY_SCRIPT);
+        getElement().executeJs("""
+                const view = $0;
+                window.diaryHideAll = () => view.$server.hideAll();
+                window.diaryActivity = () => view.$server.activity();""", getElement());
         // "Hide all" from anywhere; it never opens anything
         Shortcuts.addShortcutListener(this, () -> {
             if (vaultService.isUnlocked()) {
@@ -82,6 +90,31 @@ public class MainView extends StandardMainView {
             vaultService.lock();
         } else {
             vaultDialogs.ensureUnlocked(this::refreshVaultButton);
+        }
+    }
+
+    /** Automatic "Hide all" from the privacy script after the idle time set in this browser. */
+    @ClientCallable
+    public void hideAll() {
+        if (vaultService.isUnlocked()) {
+            vaultService.lock();
+        }
+    }
+
+    /** The user is typing or clicking: keep the diary open (the server hides it after its own idle limit). */
+    @ClientCallable
+    public void activity() {
+        if (vaultService.isUnlocked()) {
+            vaultService.touch();
+        }
+    }
+
+    private static String readPrivacyScript() {
+        try (java.io.InputStream in = MainView.class.getResourceAsStream("privacy.js")) {
+            return new String(java.util.Objects.requireNonNull(in).readAllBytes(),
+                    java.nio.charset.StandardCharsets.UTF_8);
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
         }
     }
 
