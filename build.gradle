@@ -40,6 +40,7 @@ dependencies {
 
     implementation 'io.jmix.translations:jmix-translations-ru'
     implementation 'org.bouncycastle:bcprov-jdk18on:1.84'
+    implementation 'me.gosimple:nbvcxz:1.5.1'
 
     runtimeOnly 'org.postgresql:postgresql'
 
