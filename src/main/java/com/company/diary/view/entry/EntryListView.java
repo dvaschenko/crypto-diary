@@ -2,6 +2,13 @@ package com.company.diary.view.entry;
 
 import com.company.diary.entity.Block;
 import com.company.diary.entity.Entry;
+import com.company.diary.entity.EntryKind;
+import com.company.diary.entity.PracticeTemplate;
+import com.company.diary.entry.EntryFilter;
+import com.company.diary.practice.PracticeService;
+import com.vaadin.flow.component.combobox.ComboBox;
+import com.vaadin.flow.component.datepicker.DatePicker;
+import io.jmix.core.Messages;
 import com.company.diary.entry.EntrySearchService;
 import com.company.diary.view.main.MainView;
 import com.company.diary.view.practice.PracticeLibraryView;
@@ -18,6 +25,7 @@ import io.jmix.flowui.model.CollectionLoader;
 import io.jmix.flowui.view.*;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import java.time.LocalDate;
 import java.util.Comparator;
 import java.util.List;
 
@@ -35,11 +43,40 @@ public class EntryListView extends StandardListView<Entry> {
     private TypedTextField<String> searchField;
     @ViewComponent
     private CollectionLoader<Entry> entriesDl;
+    @ViewComponent
+    private DatePicker fromField;
+    @ViewComponent
+    private DatePicker toField;
+    @ViewComponent
+    private ComboBox<EntryKind> kindField;
+    @ViewComponent
+    private ComboBox<PracticeTemplate> templateField;
 
     @Autowired
     private EntrySearchService searchService;
     @Autowired
     private ViewNavigators viewNavigators;
+    @Autowired
+    private PracticeService practiceService;
+    @Autowired
+    private Messages messages;
+
+    @Subscribe
+    public void onInit(final InitEvent event) {
+        kindField.setItems(EntryKind.values());
+        kindField.setItemLabelGenerator(messages::getMessage);
+        templateField.setItems(searchService.usedTemplates());
+        templateField.setItemLabelGenerator(practiceService::displayName);
+        fromField.addValueChangeListener(e -> entriesDl.load());
+        toField.addValueChangeListener(e -> entriesDl.load());
+        kindField.addValueChangeListener(e -> entriesDl.load());
+        templateField.addValueChangeListener(e -> {
+            if (e.getValue() != null) {
+                kindField.setValue(EntryKind.PRACTICE);
+            }
+            entriesDl.load();
+        });
+    }
 
     @Subscribe(id = "newPracticeButton", subject = "clickListener")
     public void onNewPracticeButtonClick(final ClickEvent<JmixButton> event) {
@@ -57,7 +94,8 @@ public class EntryListView extends StandardListView<Entry> {
         LoadContext.Query query = loadContext.getQuery();
         int first = query == null ? 0 : query.getFirstResult();
         int max = query == null || query.getMaxResults() == 0 ? DEFAULT_PAGE : query.getMaxResults();
-        return searchService.search(searchField.getValue(), first, max);
+        return searchService.search(new EntryFilter(searchField.getValue(), fromField.getValue(), toField.getValue(),
+                kindField.getValue(), templateField.getValue()), first, max);
     }
 
     @Supply(to = "entriesDataGrid.preview", subject = "renderer")

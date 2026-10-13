@@ -16,7 +16,11 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.ActiveProfiles;
 
+import com.company.diary.entity.EntryKind;
+import com.company.diary.entity.PracticeTemplate;
+
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -102,6 +106,82 @@ class EntrySearchServiceTest {
         authenticator.withUser(username, () -> {
             assertThat(searchService.search(" ", 0, 50)).extracting(Entry::getTitle)
                     .containsExactlyInAnyOrder("Поход в горы", "Работа");
+            return null;
+        });
+    }
+
+    private Entry entryOn(String title, LocalDate date) {
+        Entry e = dataManager.create(Entry.class);
+        e.setTitle(title);
+        e.setEntryDate(date);
+        return dataManager.save(e);
+    }
+
+    private PracticeTemplate builtInTemplate(String code) {
+        return dataManager.load(PracticeTemplate.class).query("e.code = ?1", code).one();
+    }
+
+    private Entry practiceOn(PracticeTemplate template, LocalDate date) {
+        Entry e = dataManager.create(Entry.class);
+        e.setEntryDate(date);
+        e.setKind(EntryKind.PRACTICE);
+        e.setTemplate(template);
+        return dataManager.save(e);
+    }
+
+    @Test
+    void periodBoundsInclusive() {
+        authenticator.withUser(username, () -> {
+            entryOn("f-before", LocalDate.of(2026, 9, 30));
+            entryOn("f-from", LocalDate.of(2026, 10, 1));
+            entryOn("f-to", LocalDate.of(2026, 10, 3));
+            entryOn("f-after", LocalDate.of(2026, 10, 4));
+            List<Entry> found = searchService.search(new EntryFilter("f-", LocalDate.of(2026, 10, 1),
+                    LocalDate.of(2026, 10, 3), null, null), 0, 50);
+            assertThat(found).extracting(Entry::getTitle).containsExactly("f-to", "f-from");
+            assertThat(searchService.search(new EntryFilter("f-", null, LocalDate.of(2026, 9, 30), null, null), 0, 50))
+                    .extracting(Entry::getTitle).containsExactly("f-before");
+            return null;
+        });
+    }
+
+    @Test
+    void kindFilter() {
+        authenticator.withUser(username, () -> {
+            practiceOn(builtInTemplate("gratitude"), LocalDate.now());
+            assertThat(searchService.search(new EntryFilter(null, null, null, EntryKind.PRACTICE, null), 0, 50))
+                    .hasSize(1).allMatch(e -> e.getKind() == EntryKind.PRACTICE);
+            assertThat(searchService.search(new EntryFilter(null, null, null, EntryKind.FREE, null), 0, 50))
+                    .extracting(Entry::getTitle).containsExactlyInAnyOrder("Поход в горы", "Работа");
+            return null;
+        });
+    }
+
+    @Test
+    void templateFilterOnlyOwnEntries() {
+        PracticeTemplate gratitude = authenticator.withUser(username, () -> builtInTemplate("gratitude"));
+        authenticator.withUser(PREFIX + "other", () -> {
+            practiceOn(gratitude, LocalDate.now());
+            return practiceOn(builtInTemplate("warmup"), LocalDate.now());
+        });
+        authenticator.withUser(username, () -> {
+            Entry mine = practiceOn(gratitude, LocalDate.now());
+            practiceOn(builtInTemplate("morning-pages"), LocalDate.now());
+            assertThat(searchService.search(new EntryFilter(null, null, null, null, gratitude), 0, 50))
+                    .extracting(Entry::getId).containsExactly(mine.getId());
+            assertThat(searchService.usedTemplates()).extracting(PracticeTemplate::getCode)
+                    .containsExactlyInAnyOrder("gratitude", "morning-pages");
+            return null;
+        });
+    }
+
+    @Test
+    void filtersCombineWithSearch() {
+        authenticator.withUser(username, () -> {
+            entryOn("Поход в лес", LocalDate.of(2026, 1, 5));
+            assertThat(searchService.search(new EntryFilter("поход", LocalDate.of(2026, 1, 1),
+                    LocalDate.of(2026, 1, 31), EntryKind.FREE, null), 0, 50))
+                    .extracting(Entry::getTitle).containsExactly("Поход в лес");
             return null;
         });
     }

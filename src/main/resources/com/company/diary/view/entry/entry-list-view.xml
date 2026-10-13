@@ -17,6 +17,10 @@
         <hbox id="buttonsPanel" width="100%">
             <textField id="searchField" placeholder="msg://search" width="24em"
                        clearButtonVisible="true" valueChangeMode="LAZY"/>
+            <datePicker id="fromField" placeholder="msg://filter.from" width="10em" clearButtonVisible="true"/>
+            <datePicker id="toField" placeholder="msg://filter.to" width="10em" clearButtonVisible="true"/>
+            <comboBox id="kindField" placeholder="msg://filter.kind" width="10em" clearButtonVisible="true"/>
+            <comboBox id="templateField" placeholder="msg://filter.template" width="14em" clearButtonVisible="true"/>
             <button id="createButton" action="entriesDataGrid.createAction"/>
             <button id="newPracticeButton" text="msg://newPractice" icon="CLIPBOARD_TEXT"/>
             <button id="editButton" action="entriesDataGrid.editAction"/>
