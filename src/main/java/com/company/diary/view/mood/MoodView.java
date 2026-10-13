@@ -30,6 +30,7 @@ import io.jmix.chartsflowui.kit.component.model.series.Encode;
 import io.jmix.chartsflowui.kit.component.model.series.LineSeries;
 import io.jmix.chartsflowui.kit.data.chart.ListChartItems;
 import io.jmix.core.Messages;
+import io.jmix.core.security.CurrentAuthentication;
 import io.jmix.flowui.Dialogs;
 import io.jmix.flowui.UiComponents;
 import io.jmix.flowui.action.DialogAction;
@@ -76,6 +77,8 @@ public class MoodView extends StandardView {
     private Messages messages;
     @Autowired
     private Dialogs dialogs;
+    @Autowired
+    private CurrentAuthentication currentAuthentication;
 
     private final RadioButtonGroup<Integer> periodField = new RadioButtonGroup<>();
     private final Grid<MoodCheckIn> grid = new Grid<>();
@@ -110,7 +113,7 @@ public class MoodView extends StandardView {
 
         grid.setId("checkInsGrid");
         grid.setAllRowsVisible(true);
-        grid.addColumn(c -> c.getAt().atZoneSameInstant(zone()).format(AT)).setHeader(message("col.at"))
+        grid.addColumn(this::atText).setHeader(message("col.at"))
                 .setAutoWidth(true).setFlexGrow(0);
         grid.addColumn(MoodCheckIn::getScore).setHeader(message("col.score")).setAutoWidth(true).setFlexGrow(0);
         grid.addColumn(c -> c.getTags().stream().map(moodService::tagName).collect(Collectors.joining(", ")))
@@ -145,6 +148,10 @@ public class MoodView extends StandardView {
                     : message("note.hidden");
         }
         return note.getPlain() == null ? "" : note.getPlain();
+    }
+
+    public String atText(final MoodCheckIn checkIn) {
+        return checkIn.getAt().atZoneSameInstant(zone()).format(AT);
     }
 
     /** Deletes without asking. Public for UI tests; the trash button asks first. */
@@ -250,7 +257,8 @@ public class MoodView extends StandardView {
                 .open();
     }
 
-    private static ZoneId zone() {
-        return ZoneId.systemDefault();
+    /** The user's time zone (browser or profile); Jmix falls back to the server's. */
+    private ZoneId zone() {
+        return currentAuthentication.getTimeZone().toZoneId();
     }
 }

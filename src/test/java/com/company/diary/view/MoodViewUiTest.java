@@ -64,6 +64,7 @@ class MoodViewUiTest {
     }
 
     private void cleanUp() {
+        jdbc.update("update USER_ set TIME_ZONE_ID = null where USERNAME = 'admin'");
         jdbc.update("delete from MOOD_CHECK_IN where OWNER_ID in (select ID from USER_ where USERNAME = 'admin')");
     }
 
@@ -155,5 +156,23 @@ class MoodViewUiTest {
         assertThat(UiTestUtils.<Span>getComponent(view, "emptyHint").isVisible()).isTrue();
         assertThat(view.lowTagItems()).isEmpty();
         assertThat(view.dailyItems()).hasSize(30);
+    }
+    @Test
+    void daysFollowUserTimeZone() {
+        // UTC+14: the start of the user's day is still yesterday on the server (Europe/Moscow or UTC)
+        java.time.ZoneId userZone = java.time.ZoneId.of("Pacific/Kiritimati");
+        authenticator.end();
+        jdbc.update("update USER_ set TIME_ZONE_ID = ? where USERNAME = 'admin'", userZone.getId());
+        authenticator.begin("admin");
+        MoodCheckIn c = checkIn(4, 0);
+        java.time.LocalDate today = java.time.LocalDate.now(userZone);
+        jdbc.update("update MOOD_CHECK_IN set CHECKED_AT = ? where ID = ?",
+                today.atStartOfDay(userZone).plusSeconds(1).toOffsetDateTime(), c.getId());
+
+        MoodView view = open();
+        MapDataItem last = view.dailyItems().get(29);
+        assertThat(last.getValue("day")).isEqualTo(today.format(java.time.format.DateTimeFormatter.ofPattern("dd.MM")));
+        assertThat(last.getValue("average")).isEqualTo(4.0);
+        assertThat(view.atText(view.checkIns().get(0))).endsWith(" 00:00");
     }
 }
