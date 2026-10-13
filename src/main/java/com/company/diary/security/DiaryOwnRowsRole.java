@@ -1,6 +1,8 @@
 package com.company.diary.security;
 
 import com.company.diary.entity.Block;
+import com.company.diary.entity.EmotionTag;
+import com.company.diary.entity.MoodCheckIn;
 import com.company.diary.entity.Entry;
 import com.company.diary.entity.PracticeColumn;
 import com.company.diary.entity.PracticeTemplate;
@@ -58,5 +60,24 @@ public interface DiaryOwnRowsRole {
             actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
     default RowLevelBiPredicate<PracticeColumn, ApplicationContext> columnWrite() {
         return (column, context) -> context.getBean(DiaryOwnership.class).canWrite(column);
+    }
+
+    @JpqlRowLevelPolicy(entityClass = MoodCheckIn.class, where = "{E}.owner.id = :current_user_id")
+    void moodCheckIn();
+
+    @JpqlRowLevelPolicy(entityClass = EmotionTag.class,
+            where = "({E}.owner is null or {E}.owner.id = :current_user_id)")
+    void emotionTag();
+
+    @PredicateRowLevelPolicy(entityClass = MoodCheckIn.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<MoodCheckIn, ApplicationContext> moodCheckInWrite() {
+        return (checkIn, context) -> context.getBean(DiaryOwnership.class).canWrite(checkIn);
+    }
+
+    @PredicateRowLevelPolicy(entityClass = EmotionTag.class,
+            actions = {RowLevelPolicyAction.CREATE, RowLevelPolicyAction.UPDATE, RowLevelPolicyAction.DELETE})
+    default RowLevelBiPredicate<EmotionTag, ApplicationContext> emotionTagWrite() {
+        return (tag, context) -> context.getBean(DiaryOwnership.class).canWrite(tag);
     }
 }

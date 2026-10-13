@@ -1,6 +1,8 @@
 package com.company.diary.security;
 
 import com.company.diary.entity.Block;
+import com.company.diary.entity.EmotionTag;
+import com.company.diary.entity.MoodCheckIn;
 import com.company.diary.entity.Entry;
 import com.company.diary.entity.PracticeColumn;
 import com.company.diary.entity.PracticeTemplate;
@@ -123,6 +125,61 @@ public class DiaryOwnership {
                 "select OWNER_ID, BUILT_IN from PRACTICE_TEMPLATE where ID = ?", templateId);
         return !rows.isEmpty() && !Boolean.TRUE.equals(rows.get(0).get("BUILT_IN"))
                 && currentUserId().equals(rows.get(0).get("OWNER_ID"));
+    }
+
+    public boolean canWrite(final MoodCheckIn checkIn) {
+        UUID me = currentUserId();
+        if (!entityStates.isNew(checkIn)) {
+            List<UUID> stored = jdbc.queryForList("select OWNER_ID from MOOD_CHECK_IN where ID = ?", UUID.class,
+                    checkIn.getId());
+            if (!stored.isEmpty() && !stored.get(0).equals(me)) {
+                return false;
+            }
+        }
+        if (checkIn.getOwner() != null && !Objects.equals(checkIn.getOwner().getId(), me)) {
+            return false;
+        }
+        if (entityStates.isLoaded(checkIn, "entry") && checkIn.getEntry() != null) {
+            UUID entryOwner = storedEntryOwner(checkIn.getEntry().getId());
+            if (entryOwner == null ? !canWrite(checkIn.getEntry()) : !entryOwner.equals(me)) {
+                return false;
+            }
+        }
+        if (entityStates.isLoaded(checkIn, "tags") && checkIn.getTags() != null) {
+            for (EmotionTag tag : checkIn.getTags()) {
+                if (!canUseTag(tag, me)) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    /** A tag may be attached if it is built-in or mine; a tag not saved yet must be mine. */
+    private boolean canUseTag(final EmotionTag tag, final UUID me) {
+        List<Map<String, Object>> rows = jdbc.queryForList("select OWNER_ID from EMOTION_TAG where ID = ?",
+                tag.getId());
+        if (rows.isEmpty()) {
+            return tag.getOwner() == null ? tag.getCode() == null : me.equals(tag.getOwner().getId());
+        }
+        Object owner = rows.get(0).get("OWNER_ID");
+        return owner == null || me.equals(owner);
+    }
+
+    /** Only own tags can be written; built-in ones belong to nobody. */
+    public boolean canWrite(final EmotionTag tag) {
+        UUID me = currentUserId();
+        if (!entityStates.isNew(tag)) {
+            List<Map<String, Object>> rows = jdbc.queryForList("select OWNER_ID from EMOTION_TAG where ID = ?",
+                    tag.getId());
+            if (!rows.isEmpty() && !me.equals(rows.get(0).get("OWNER_ID"))) {
+                return false;
+            }
+        }
+        if (tag.getCode() != null) {
+            return false;
+        }
+        return tag.getOwner() == null || Objects.equals(tag.getOwner().getId(), me);
     }
 
     /** A cell's column must come from the template of its own entry. */

@@ -1,6 +1,8 @@
 package com.company.diary.security;
 
 import com.company.diary.entity.Block;
+import com.company.diary.entity.EmotionTag;
+import com.company.diary.entity.MoodCheckIn;
 import com.company.diary.entity.Entry;
 import com.company.diary.entity.PracticeColumn;
 import com.company.diary.entity.PracticeTemplate;
@@ -40,7 +42,18 @@ public interface DiaryUserRole {
             action = EntityAttributePolicyAction.MODIFY)
     void practiceColumn();
 
-    @ViewPolicy(viewIds = {"Entry.list", "Entry.detail", "PracticeTemplate.library", "PracticeTemplate.detail"})
-    @MenuPolicy(menuIds = {"Entry.list", "PracticeTemplate.library"})
+    @EntityPolicy(entityClass = MoodCheckIn.class, actions = EntityPolicyAction.ALL)
+    @EntityAttributePolicy(entityClass = MoodCheckIn.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    void moodCheckIn();
+
+    @EntityPolicy(entityClass = EmotionTag.class, actions = EntityPolicyAction.ALL)
+    @EntityAttributePolicy(entityClass = EmotionTag.class, attributes = "*",
+            action = EntityAttributePolicyAction.MODIFY)
+    void emotionTag();
+
+    @ViewPolicy(viewIds = {"Entry.list", "Entry.detail", "PracticeTemplate.library", "PracticeTemplate.detail",
+            "MoodCheckIn.list"})
+    @MenuPolicy(menuIds = {"Entry.list", "PracticeTemplate.library", "MoodCheckIn.list"})
     void views();
 }
