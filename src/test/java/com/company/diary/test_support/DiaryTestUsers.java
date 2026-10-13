@@ -2,6 +2,7 @@ package com.company.diary.test_support;
 
 import com.company.diary.entity.User;
 import com.company.diary.security.UiMinimalRole;
+import io.jmix.core.SaveContext;
 import io.jmix.core.UnconstrainedDataManager;
 import io.jmix.core.security.SystemAuthenticator;
 import io.jmix.securitydata.entity.RoleAssignmentEntity;
@@ -31,20 +32,21 @@ public class DiaryTestUsers {
         User user = dataManager.create(User.class);
         user.setUsername(username);
         user.setPassword(passwordEncoder.encode("pass"));
-        dataManager.save(user);
-        assign(username, UiMinimalRole.CODE);
+        // one save: a diary user must never exist without its row-level role
+        SaveContext ctx = new SaveContext().saving(user).saving(assignment(username, UiMinimalRole.CODE));
         for (String code : roleCodes) {
-            assign(username, code);
+            ctx.saving(assignment(username, code));
         }
+        dataManager.save(ctx);
         return user;
     }
 
-    private void assign(final String username, final String code) {
+    private RoleAssignmentEntity assignment(final String username, final String code) {
         RoleAssignmentEntity ra = dataManager.create(RoleAssignmentEntity.class);
         ra.setUsername(username);
         ra.setRoleCode(code);
         ra.setRoleType(code.endsWith("-rows") ? "row_level" : "resource");
-        dataManager.save(ra);
+        return ra;
     }
 
     public void removeAll(final String usernamePrefix) {
@@ -52,11 +54,13 @@ public class DiaryTestUsers {
     }
 
     private void doRemoveAll(final String usernamePrefix) {
+        SaveContext ctx = new SaveContext();
         dataManager.load(RoleAssignmentEntity.class)
                 .query("e.username like ?1", usernamePrefix + "%").list()
-                .forEach(dataManager::remove);
+                .forEach(ctx::removing);
         dataManager.load(User.class)
                 .query("e.username like ?1", usernamePrefix + "%").list()
-                .forEach(dataManager::remove);
+                .forEach(ctx::removing);
+        dataManager.save(ctx);
     }
 }
