@@ -5,6 +5,7 @@ import com.company.diary.entity.EmotionTag;
 import com.company.diary.entity.Entry;
 import com.company.diary.vault.VaultService;
 import com.company.diary.view.entry.EntryDetailView;
+import com.company.diary.view.entry.EntryListView;
 import com.company.diary.view.mood.MoodCheckInForm;
 import com.company.diary.view.mood.MoodDialogs;
 import com.vaadin.flow.component.Component;
@@ -164,6 +165,7 @@ class MoodCheckInUiTest {
 
     @Test
     void headerButtonOpensDialog() {
+        viewNavigators.view(UiTestUtils.getCurrentView(), EntryListView.class).navigate();
         Button button = com.vaadin.flow.component.UI.getCurrent().getChildren()
                 .map(root -> UiComponentUtils.findComponent(root, "moodButton"))
                 .flatMap(java.util.Optional::stream)
