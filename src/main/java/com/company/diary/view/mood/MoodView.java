@@ -157,6 +157,11 @@ public class MoodView extends StandardView {
         content.removeAll();
         if (!vaultService.isUnlocked()) {
             checkIns = List.of();
+            dailyItems = List.of();
+            grid.setItems(List.of()); // nothing decrypted stays in the components
+            setData(dailyChart, List.of(), "day", "average");
+            setData(lowTagsChart, List.of(), "tag", "count");
+            setData(highTagsChart, List.of(), "tag", "count");
             content.add(hiddenPanels.getObject().create(this::render));
             return;
         }

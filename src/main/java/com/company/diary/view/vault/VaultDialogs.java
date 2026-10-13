@@ -118,7 +118,14 @@ public class VaultDialogs {
                 repeat.setErrorMessage(msg("mismatch"));
             } else {
                 try {
-                    vaultService.changePassword(old.getValue().toCharArray(), password.getValue().toCharArray());
+                    try {
+                        vaultService.changePassword(old.getValue().toCharArray(),
+                                password.getValue().toCharArray());
+                    } catch (IllegalArgumentException ex) {
+                        password.setInvalid(true);
+                        password.setErrorMessage(msg("panic.same"));
+                        return;
+                    }
                     old.clear();
                     password.clear();
                     repeat.clear();
@@ -140,6 +147,39 @@ public class VaultDialogs {
         dialog.getFooter().add(cancel(dialog), ok);
         dialog.open();
         old.focus();
+        return dialog;
+    }
+
+    /** Asks for the secret password and runs {@code action} with it (the action wipes it). */
+    public Dialog askPassword(final String header, final java.util.function.Consumer<char[]> action,
+                              final Runnable onDone) {
+        Dialog dialog = dialog(header);
+        TextField password = SecretField.create(msg("unlock.password"), "vault-confirm-password");
+        password.setWidth("22em");
+        dialog.add(password);
+        addScreenKeyboard(dialog, password);
+        Button ok = new Button(msg("ok"), e -> {
+            try {
+                action.accept(password.getValue().toCharArray());
+                password.clear();
+                dialog.close();
+                onDone.run();
+            } catch (WrongVaultPasswordException ex) {
+                password.clear();
+                password.setInvalid(true);
+                password.setErrorMessage(msg("unlock.wrong"));
+            } catch (VaultThrottledException ex) {
+                password.setInvalid(true);
+                password.setErrorMessage(messages.formatMessage(GROUP, "unlock.throttled",
+                        Math.max(1, ex.getRetryAfter().toSeconds())));
+            }
+        });
+        ok.setId("vault-confirm-ok");
+        ok.addThemeVariants(ButtonVariant.LUMO_PRIMARY);
+        ok.addClickShortcut(Key.ENTER);
+        dialog.getFooter().add(cancel(dialog), ok);
+        dialog.open();
+        password.focus();
         return dialog;
     }
 

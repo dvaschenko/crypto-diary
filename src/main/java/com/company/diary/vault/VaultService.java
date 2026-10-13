@@ -35,6 +35,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Service
 public class VaultService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(VaultService.class);
     private static final int FREE_ATTEMPTS = 5;
     private static final Duration FIRST_PAUSE = Duration.ofSeconds(30);
     private static final Duration MAX_PAUSE = Duration.ofMinutes(15);
@@ -51,6 +52,8 @@ public class VaultService {
     private final Clock clock;
     private final ApplicationEventPublisher events;
     private final Map<UUID, Failures> failures = new ConcurrentHashMap<>();
+    /** Users whose stored public key did not match their private key at the last "Open". */
+    private final Map<UUID, Boolean> keyAlarms = new ConcurrentHashMap<>();
 
     public VaultService(final CryptoService crypto, final VaultKeyStore keyStore,
                         final UnconstrainedDataManager dataManager,
@@ -97,8 +100,17 @@ public class VaultService {
         UUID userId = currentUser().getId();
         char[] copy = password.clone();
         try {
-            checkThrottle(userId);
             UserKeys keys = loadKeys().orElseThrow(() -> new IllegalStateException("No keys"));
+            try {
+                checkThrottle(userId);
+            } catch (VaultThrottledException e) {
+                // the panic password works even during the pause after wrong attempts
+                if (isPanic(keys, copy)) {
+                    panic(copy);
+                    return;
+                }
+                throw e;
+            }
             byte[] privateKey;
             try {
                 privateKey = unwrap(keys, password);
@@ -109,6 +121,8 @@ public class VaultService {
                 }
                 throw e;
             }
+            isPanic(keys, copy); // same work as a wrong password: the timing does not tell a panic password is set
+            verifyPublicKey(keys, privateKey);
             keyStore.put(userId, privateKey);
             Arrays.fill(privateKey, (byte) 0);
             failures.remove(userId);
@@ -120,6 +134,23 @@ public class VaultService {
         } finally {
             Arrays.fill(password, '\0');
             Arrays.fill(copy, '\0');
+        }
+    }
+
+    /** Throws {@link WrongVaultPasswordException} unless {@code password} is the secret password. */
+    public void checkPassword(final char[] password) {
+        UUID userId = currentUser().getId();
+        try {
+            UserKeys keys = loadKeys().orElseThrow(() -> new IllegalStateException("No keys"));
+            checkThrottle(userId);
+            try {
+                Arrays.fill(unwrap(keys, password), (byte) 0);
+            } catch (WrongVaultPasswordException e) {
+                registerFailure(userId);
+                throw e;
+            }
+        } finally {
+            Arrays.fill(password, '\0');
         }
     }
 
@@ -144,8 +175,12 @@ public class VaultService {
                 throw new IllegalArgumentException("The panic password must differ from the secret password");
             }
             byte[] salt = crypto.randomBytes(16);
+            ArgonParams params = properties.argonParams();
             keys.setPanicSalt(salt);
-            keys.setPanicHash(derive(panicPassword, salt, properties.argonParams()));
+            keys.setPanicHash(derive(panicPassword, salt, params));
+            keys.setPanicArgonMemoryKib(params.memoryKib());
+            keys.setPanicArgonIterations(params.iterations());
+            keys.setPanicArgonParallelism(params.parallelism());
             dataManager.save(keys);
         } finally {
             Arrays.fill(realPassword, '\0');
@@ -153,7 +188,9 @@ public class VaultService {
         }
     }
 
-    public void removePanicPassword() {
+    /** Needs the secret password, so whoever has only the login cannot quietly disarm it. */
+    public void removePanicPassword(final char[] realPassword) {
+        checkPassword(realPassword);
         loadKeys().ifPresent(keys -> {
             keys.setPanicSalt(null);
             keys.setPanicHash(null);
@@ -165,8 +202,12 @@ public class VaultService {
         return loadKeys().map(k -> k.getPanicHash() != null).orElse(false);
     }
 
-    /** Dead man's switch: erase the diary after {@code days} without logging in; null turns it off. */
-    public void setDeadmanDays(final Integer days) {
+    /**
+     * Dead man's switch: erase the diary after {@code days} without logging in; null turns it off.
+     * Needs the secret password.
+     */
+    public void setDeadmanDays(final Integer days, final char[] realPassword) {
+        checkPassword(realPassword);
         loadKeys().ifPresent(keys -> {
             keys.setDeadmanDays(days);
             keys.setLastSeen(OffsetDateTime.now(clock));
@@ -200,7 +241,8 @@ public class VaultService {
         if (keys.getPanicHash() == null) {
             return false;
         }
-        ArgonParams params = properties.argonParams();
+        ArgonParams params = new ArgonParams(keys.getPanicArgonMemoryKib(), keys.getPanicArgonIterations(),
+                keys.getPanicArgonParallelism());
         byte[] hash = derive(password, keys.getPanicSalt(), params);
         try {
             return java.security.MessageDigest.isEqual(hash, keys.getPanicHash());
@@ -250,6 +292,10 @@ public class VaultService {
                 throw e;
             }
             failures.remove(userId);
+            if (isPanic(keys, newPassword)) {
+                Arrays.fill(privateKey, (byte) 0);
+                throw new IllegalArgumentException("The secret password must differ from the panic password");
+            }
             try {
                 wrap(keys, privateKey, newPassword, properties.argonParams());
                 dataManager.save(keys);
@@ -285,10 +331,39 @@ public class VaultService {
         events.publishEvent(new VaultStateChangedEvent(this, userId, true, true));
     }
 
-    /** The public key documents are sealed to; available while the diary is hidden. */
+    /**
+     * The public key documents are sealed to. While the diary is open it comes from the private key in
+     * memory; while hidden it can only be taken from the database, unverified.
+     */
     public byte[] publicKey() {
+        Optional<byte[]> privateKey = keyStore.get(currentUser().getId());
+        if (privateKey.isPresent()) {
+            try {
+                return crypto.publicKeyOf(privateKey.get());
+            } finally {
+                Arrays.fill(privateKey.get(), (byte) 0);
+            }
+        }
         return loadKeys().map(UserKeys::getPublicKey)
                 .orElseThrow(() -> new IllegalStateException("No keys"));
+    }
+
+    /**
+     * Whether the stored public key had been replaced (seen at the last "Open"; it is fixed then). Documents
+     * written blind since then may have been sealed to someone else and show as damaged. Reading clears it.
+     */
+    public boolean takeKeyAlarm() {
+        return keyAlarms.remove(currentUser().getId()) != null;
+    }
+
+    private void verifyPublicKey(final UserKeys keys, final byte[] privateKey) {
+        byte[] actual = crypto.publicKeyOf(privateKey);
+        if (!java.security.MessageDigest.isEqual(actual, keys.getPublicKey())) {
+            log.warn("Stored public key of user {} did not match the private key; restored", keys.getUser().getId());
+            keys.setPublicKey(actual);
+            dataManager.save(keys);
+            keyAlarms.put(currentUser().getId(), Boolean.TRUE);
+        }
     }
 
     /** A copy of the private key; the caller wipes it. Throws {@link VaultLockedException} while hidden. */

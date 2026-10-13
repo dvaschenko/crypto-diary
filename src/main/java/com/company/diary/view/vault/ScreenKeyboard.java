@@ -21,7 +21,7 @@ public class ScreenKeyboard extends VerticalLayout {
 
     private static final String RU = "абвгдеёжзийклмнопрстуфхцчшщъыьэюя";
     private static final String EN = "abcdefghijklmnopqrstuvwxyz";
-    private static final String OTHER = "0123456789-";
+    private static final String OTHER = "0123456789-_.,!?@#$%&*+=:;";
 
     private final TextField target;
     private final SecureRandom random = new SecureRandom();
@@ -36,7 +36,7 @@ public class ScreenKeyboard extends VerticalLayout {
         setId("vault-osk");
         setPadding(false);
         setSpacing(false);
-        keys.getStyle().set("display", "grid").set("grid-template-columns", "repeat(11, 2.4em)")
+        keys.getStyle().set("display", "grid").set("grid-template-columns", "repeat(12, 2.4em)")
                 .set("gap", "2px");
         Button shift = new Button(shiftLabel, e -> {
             upper = !upper;
@@ -56,7 +56,12 @@ public class ScreenKeyboard extends VerticalLayout {
             shuffle();
         });
         backspace.setId("vault-osk-backspace");
-        add(keys, new HorizontalLayout(shift, layout, backspace));
+        Button space = new Button("␣", e -> {
+            target.setValue(target.getValue() + " ");
+            shuffle();
+        });
+        space.setId("vault-osk-space");
+        add(keys, new HorizontalLayout(shift, layout, space, backspace));
         shuffle();
     }
 

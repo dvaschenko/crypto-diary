@@ -1,6 +1,5 @@
 package com.company.diary.view.common;
 
-import com.company.diary.doc.DocumentService;
 import com.company.diary.view.mood.MoodDialogs;
 import com.company.diary.view.vault.VaultDialogs;
 import com.vaadin.flow.component.Component;
@@ -33,7 +32,6 @@ public class HiddenDiaryPanel {
 
     private final Messages messages;
     private final VaultDialogs vaultDialogs;
-    private final DocumentService documents;
     private final MoodDialogs moodDialogs;
     private final List<BlindAction> extraActions = new ArrayList<>();
 
@@ -42,11 +40,9 @@ public class HiddenDiaryPanel {
         Component create();
     }
 
-    public HiddenDiaryPanel(final Messages messages, final VaultDialogs vaultDialogs, final DocumentService documents,
-                            final MoodDialogs moodDialogs) {
+    public HiddenDiaryPanel(final Messages messages, final VaultDialogs vaultDialogs, final MoodDialogs moodDialogs) {
         this.messages = messages;
         this.vaultDialogs = vaultDialogs;
-        this.documents = documents;
         this.moodDialogs = moodDialogs;
     }
 
@@ -70,10 +66,9 @@ public class HiddenDiaryPanel {
         mood.setId("hidden-new-mood");
         HorizontalLayout blind = new HorizontalLayout(entry, practice, mood);
         extraActions.forEach(a -> blind.add(a.create()));
-        Paragraph count = new Paragraph(messages.formatMessage(GROUP, "count", documents.count()));
-        count.setId("hidden-count");
+        // no document count: "0" right after a panic would give it away
         VerticalLayout panel = new VerticalLayout(new H2(msg("header")), new Paragraph(msg("text")), open,
-                new Paragraph(msg("blind")), blind, count);
+                new Paragraph(msg("blind")), blind);
         panel.setId("hidden-panel");
         panel.setPadding(false);
         panel.setAlignItems(FlexComponent.Alignment.START);

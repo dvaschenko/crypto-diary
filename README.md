@@ -29,7 +29,8 @@
   - в резервных копиях базы старый дневник остаётся (зашифрованный вашим настоящим паролем);
   - уничтожение данных под давлением может иметь юридические последствия;
   - исходники открыты, так что о функции может знать и тот, кто давит.
-- **Dead man's switch.** Можно выбрать 7, 30 или 90 дней: не входили столько — дневник стирается сам. За 3 дня при входе будет предупреждение. Отсчёт идёт с последнего входа или «Открыть»; время последнего визита хранится открыто.
+- **Dead man's switch.** Можно выбрать 7, 30 или 90 дней: не входили столько — дневник стирается сам. Отсчёт начинается заново при каждом входе и «Открыть»; сколько осталось, видно в «Настройках». Время последнего визита хранится открыто.
+- Пароль-панику и dead man's switch видно и можно менять только при открытом дневнике, а снять или изменить — только с секретным паролем. «Стереть дневник» пароля не требует: это путь для тех, кто его забыл. Значит, тот, у кого есть ваш пароль от входа, может стереть дневник, но не прочитать.
 - **«Фулл параноик»** (в этом браузере):
   - текст в редакторе, списках и графиках размыт всегда, даже пока вы пишете; читать — удерживая мышь на блоке или Alt в поле;
   - секретный пароль вводится только с экранной клавиатуры, клавиши перемешиваются после каждого нажатия, кейлоггер ничего не получит;
@@ -65,11 +66,12 @@ docker compose up -d diary-postgres      # база на localhost:5434, diary/d
 **Защищено:**
 - от утечки базы, резервных копий и администратора установки: снаружи только шифротекст;
 - от случайного взгляда: режим фокуса, шторка, «Спрятать всё»;
-- от подмены: шифротекст привязан к своей строке и владельцу, перенесённый или изменённый документ не откроется и будет показан как повреждённый.
+- от подмены отдельных документов: шифротекст привязан к своей строке и владельцу, перенесённый или изменённый документ не откроется и будет показан как повреждённый. Подмену открытого ключа в базе дневник замечает при «Открыть», чинит и предупреждает.
 
 **Не защищено:**
 - **сервер, пока дневник открыт.** Закрытый ключ и расшифрованный текст находятся в памяти сервера, шифрование происходит на сервере, а не в браузере. В Java нельзя гарантировать, что в памяти не останется копий;
 - **заражённый компьютер.** Расширения браузера, кейлоггеры и запись экрана видят то же, что и вы. Для серьёзной угрозы используйте отдельное доверенное устройство или загрузочную систему вроде Tails, а браузер — в отдельном профиле без расширений;
+- **то, что можно сделать с базой незаметно, пока дневник спрятан:** добавить чужой документ (публичный ключ открыт), вернуть старую версию документа, удалить документ, подменить открытый ключ до следующего «Открыть» — записанное вслепую в это время может уйти чужому ключу;
 - **метаданные:** сколько у вас документов, их примерный размер (с точностью до 512 байт) и какие строки менялись между двумя резервными копиями;
 - **общие шаблоны** лежат открытым текстом, иначе их никто не увидит. Ответы по ним всегда зашифрованы;
 - **читаемая копия** из «Настроек» — это Markdown открытым текстом на вашем компьютере.
@@ -113,7 +115,7 @@ An open-source personal diary for people who write things meant to stay secret. 
   - the secret password field is not recognized as a password, so browsers do not offer to save it (not guaranteed);
   - spell check, page translation and form history are off;
   - pages are not cached;
-  - headers forbid camera, microphone, location and screen capture.
+  - headers forbid the page itself camera, microphone, location and screen capture (this does not stop screen recorders of the operating system).
 
 ## Paranoia
 
@@ -121,7 +123,8 @@ An open-source personal diary for people who write things meant to stay secret. 
   - database backups still hold the old diary (encrypted with your real password);
   - destroying data under pressure may have legal consequences;
   - the code is open, so whoever pressures you may know about the feature.
-- **Dead man's switch.** Choose 7, 30 or 90 days: no login for that long and the diary erases itself, with a warning at login 3 days before. The countdown starts at the last login or "Open"; the time of the last visit is stored in clear.
+- **Dead man's switch.** Choose 7, 30 or 90 days: no login for that long and the diary erases itself. Every login and "Open" restarts the countdown; Settings shows how much is left. The time of the last visit is stored in clear.
+- The panic password and the dead man's switch are visible and changeable only while the diary is open, and removing or changing them needs the secret password. "Erase diary" needs no password: it is the way out for those who forgot it. So whoever has your login password can erase the diary, but not read it.
 - **"Full paranoid"** (in this browser):
   - text in the editor, lists and charts is always blurred, even while typing; hold the mouse on a block or Alt in a field to read;
   - the secret password is entered only with an on-screen keyboard whose keys reshuffle after each press, so a keylogger gets nothing;
@@ -157,11 +160,12 @@ Tests: `./gradlew test` (needs Docker).
 **Protected:**
 - against leaked databases, backups and the installation's administrator: only ciphertext is stored;
 - against a casual glance: focus mode, shutter, "Hide all";
-- against tampering: a ciphertext is bound to its row and owner, so a moved or altered document does not open and is reported as damaged.
+- against tampering with single documents: a ciphertext is bound to its row and owner, so a moved or altered document does not open and is reported as damaged. A replaced public key is noticed at "Open", fixed, and reported.
 
 **Not protected:**
 - **the server while the diary is open.** The private key and decrypted text are in server memory; encryption happens on the server, not in the browser; Java cannot guarantee no copies remain;
 - **a compromised computer.** Browser extensions, keyloggers and screen recorders see what you see. For a serious threat use a separate trusted device or a live system such as Tails, and a browser profile without extensions;
+- **what can be done to the database unnoticed while the diary is hidden:** adding a forged document (the public key is public), replaying an old version, deleting a document, swapping the public key until the next "Open" — blind writing meanwhile may be sealed to someone else;
 - **metadata:** how many documents you have, their approximate size (to 512 bytes), and which rows changed between two backups;
 - **shared templates** are in clear text, otherwise nobody would see them. Answers to them are always encrypted;
 - **the readable copy** from Settings is clear-text Markdown on your computer.

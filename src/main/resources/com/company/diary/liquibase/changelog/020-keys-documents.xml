@@ -23,6 +23,9 @@
             <!-- panic password: Argon2id verifier; entering it erases the diary and opens an empty one -->
             <column name="PANIC_SALT" type="BYTEA"/>
             <column name="PANIC_HASH" type="BYTEA"/>
+            <column name="PANIC_ARGON_MEMORY_KIB" type="INT"/>
+            <column name="PANIC_ARGON_ITERATIONS" type="INT"/>
+            <column name="PANIC_ARGON_PARALLELISM" type="INT"/>
             <!-- dead man's switch: erase the diary after this many days without logging in -->
             <column name="DEADMAN_DAYS" type="INT"/>
             <column name="LAST_SEEN" type="TIMESTAMP WITH TIME ZONE"/>

@@ -38,17 +38,32 @@
   apply();
 
   // the shutter: blur everything when idle or when the page loses focus; a key or a click lifts it
+  // activity is shared by all tabs of the diary: an idle background tab must not hide the one in use
+  var SHARED = 'diary.lastActivity';
   var last = Date.now();
   var active = false;
+  var lastShared = 0;
+  function share() {
+    if (Date.now() - lastShared > 1000) {
+      lastShared = Date.now();
+      try { localStorage.setItem(SHARED, String(last)); } catch (e) { }
+    }
+  }
+  function lastAnywhere() {
+    var other = 0;
+    try { other = parseInt(localStorage.getItem(SHARED) || '0', 10) || 0; } catch (e) { }
+    return Math.max(last, other);
+  }
   function shutter(on) { html.classList.toggle('diary-shutter', on); }
   function lift() {
     last = Date.now();
     active = true;
+    share();
     window.__diaryHidden = false;
     if (html.classList.contains('diary-shutter')) { shutter(false); }
   }
   ['keydown', 'pointerdown', 'wheel', 'touchstart'].forEach(function (t) { window.addEventListener(t, lift, true); });
-  window.addEventListener('mousemove', function () { last = Date.now(); active = true; }, true);
+  window.addEventListener('mousemove', function () { last = Date.now(); active = true; share(); }, true);
   document.addEventListener('visibilitychange', function () { if (document.hidden) { shutter(true); } });
   window.addEventListener('blur', function () { shutter(true); });
 
@@ -77,9 +92,12 @@
     var idle = (Date.now() - last) / 1000;
     if (s.shutterSec > 0 && idle >= s.shutterSec) { shutter(true); }
     // "Hide all" by itself after a while without activity
-    if (s.hideMin > 0 && idle >= s.hideMin * 60 && window.diaryHideAll && !window.__diaryHidden) {
+    var idleEverywhere = (Date.now() - lastAnywhere()) / 1000;
+    if (s.hideMin > 0 && idleEverywhere >= s.hideMin * 60 && window.diaryHideAll && !window.__diaryHidden) {
       window.__diaryHidden = true;
-      window.diaryHideAll();
+      // send what is being typed before the screens drop it
+      if (document.activeElement && document.activeElement.blur) { document.activeElement.blur(); }
+      setTimeout(function () { window.diaryHideAll(); }, 200);
     }
     // tell the server the user is still here, so it does not hide the diary meanwhile
     if (active && Date.now() - lastPing >= 30000 && window.diaryActivity) {

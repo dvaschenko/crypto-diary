@@ -81,9 +81,7 @@ public class MainView extends StandardMainView {
         UI ui = UI.getCurrent();
         getElement().executeJs("return !!(window.diaryPrivacy && window.diaryPrivacy.read().paranoid)")
                 .then(Boolean.class, on -> ParanoidMode.set(ui, Boolean.TRUE.equals(on)));
-        vaultService.deadmanDaysLeft().filter(days -> days <= 3).ifPresent(days ->
-                notifications.create(messages.formatMessage(getClass(), "deadmanSoon", days))
-                        .withType(Notifications.Type.WARNING).withDuration(15000).show());
+
         // "Hide all" from anywhere; it never opens anything
         Shortcuts.addShortcutListener(this, vaultService::lock, Key.KEY_H, KeyModifier.CONTROL, KeyModifier.SHIFT)
                 .listenOn(this);
@@ -126,6 +124,9 @@ public class MainView extends StandardMainView {
     public void onVaultUiEvent(final VaultUiEvent event) {
         if (event.isLocked()) {
             getUI().ifPresent(com.company.diary.view.common.HideWithDiary::closeAll);
+        } else if (vaultService.takeKeyAlarm()) {
+            notifications.create(messages.getMessage(getClass(), "keyAlarm"))
+                    .withType(Notifications.Type.ERROR).withDuration(0).withCloseable(true).show();
         }
         refreshVaultButton();
     }

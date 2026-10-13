@@ -46,7 +46,12 @@ public class DeadmanSwitch {
                     .list()) {
                 if (now.isAfter(keys.getLastSeen().plusDays(keys.getDeadmanDays()))) {
                     log.info("Dead man's switch: erasing the diary of user {}", keys.getUser().getId());
-                    vaultService.eraseUser(keys.getUser().getId());
+                    try {
+                        vaultService.eraseUser(keys.getUser().getId());
+                    } catch (RuntimeException e) {
+                        // one failure must not keep the other diaries alive
+                        log.error("Dead man's switch failed for user {}", keys.getUser().getId(), e);
+                    }
                 }
             }
         });

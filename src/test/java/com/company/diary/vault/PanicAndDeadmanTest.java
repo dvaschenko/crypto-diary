@@ -109,7 +109,7 @@ class PanicAndDeadmanTest {
     @Test
     void deadmanSwitchErasesAfterTheSetDaysWithoutLogin() {
         as(() -> {
-            vaultService.setDeadmanDays(7);
+            vaultService.setDeadmanDays(7, "real".toCharArray());
             vaultService.markSeen();
             return null;
         });
@@ -131,5 +131,56 @@ class PanicAndDeadmanTest {
                 OffsetDateTime.now().minusDays(400), USER);
         deadmanSwitch.check();
         assertThat(docs()).isEqualTo(1);
+    }
+
+    @Test
+    void disarmingNeedsTheSecretPasswordAndTheSecretCannotBecomeThePanic() {
+        as(() -> {
+            vaultService.setPanicPassword("real".toCharArray(), "panic".toCharArray());
+            assertThatThrownBy(() -> vaultService.removePanicPassword("guess".toCharArray()))
+                    .isInstanceOf(WrongVaultPasswordException.class);
+            assertThatThrownBy(() -> vaultService.setDeadmanDays(null, "guess".toCharArray()))
+                    .isInstanceOf(WrongVaultPasswordException.class);
+            assertThat(vaultService.hasPanicPassword()).isTrue();
+            assertThatThrownBy(() -> vaultService.changePassword("real".toCharArray(), "panic".toCharArray()))
+                    .isInstanceOf(IllegalArgumentException.class);
+            vaultService.removePanicPassword("real".toCharArray());
+            assertThat(vaultService.hasPanicPassword()).isFalse();
+            return null;
+        });
+    }
+
+    @Test
+    void panicWorksDuringThePauseAfterWrongAttempts() {
+        as(() -> {
+            vaultService.setPanicPassword("real".toCharArray(), "panic".toCharArray());
+            vaultService.lock();
+            for (int i = 0; i < 5; i++) {
+                assertThatThrownBy(() -> vaultService.unlock("wrong".toCharArray()))
+                        .isInstanceOf(WrongVaultPasswordException.class);
+            }
+            assertThatThrownBy(() -> vaultService.unlock("real".toCharArray()))
+                    .isInstanceOf(VaultThrottledException.class);
+            vaultService.unlock("panic".toCharArray());
+            assertThat(vaultService.isUnlocked()).isTrue();
+            assertThat(docs()).isZero();
+            return null;
+        });
+    }
+
+    @Test
+    void replacedPublicKeyIsDetectedAndRestoredAtOpen() {
+        as(() -> {
+            byte[] real = vaultService.publicKey();
+            vaultService.lock();
+            jdbc.update("update USER_KEYS set PUBLIC_KEY = ? where USER_ID = (select ID from USER_ where USERNAME = ?)",
+                    new byte[32], USER);
+            vaultService.unlock("real".toCharArray());
+            assertThat(vaultService.takeKeyAlarm()).isTrue();
+            assertThat(vaultService.takeKeyAlarm()).isFalse();
+            assertThat(jdbc.queryForObject("select PUBLIC_KEY from USER_KEYS where USER_ID = "
+                    + "(select ID from USER_ where USERNAME = ?)", byte[].class, USER)).isEqualTo(real);
+            return null;
+        });
     }
 }

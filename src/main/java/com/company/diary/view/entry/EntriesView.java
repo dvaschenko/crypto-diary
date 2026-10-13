@@ -162,6 +162,9 @@ public class EntriesView extends StandardView {
         content.removeAll();
         if (!vaultService.isUnlocked()) {
             shown = List.of();
+            grid.setItems(List.of()); // nothing decrypted stays in the component
+            searchField.clear();
+            templateField.setItems(List.of());
             content.add(hiddenPanels.getObject().create(this::render));
             return;
         }

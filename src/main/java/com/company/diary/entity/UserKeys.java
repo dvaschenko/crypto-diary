@@ -61,6 +61,15 @@ public class UserKeys {
     @Column(name = "PANIC_HASH")
     private byte[] panicHash;
 
+    @Column(name = "PANIC_ARGON_MEMORY_KIB")
+    private Integer panicArgonMemoryKib;
+
+    @Column(name = "PANIC_ARGON_ITERATIONS")
+    private Integer panicArgonIterations;
+
+    @Column(name = "PANIC_ARGON_PARALLELISM")
+    private Integer panicArgonParallelism;
+
     @Column(name = "DEADMAN_DAYS")
     private Integer deadmanDays;
 
@@ -184,5 +193,29 @@ public class UserKeys {
 
     public void setLastSeen(final java.time.OffsetDateTime lastSeen) {
         this.lastSeen = lastSeen;
+    }
+
+    public Integer getPanicArgonMemoryKib() {
+        return panicArgonMemoryKib;
+    }
+
+    public void setPanicArgonMemoryKib(final Integer panicArgonMemoryKib) {
+        this.panicArgonMemoryKib = panicArgonMemoryKib;
+    }
+
+    public Integer getPanicArgonIterations() {
+        return panicArgonIterations;
+    }
+
+    public void setPanicArgonIterations(final Integer panicArgonIterations) {
+        this.panicArgonIterations = panicArgonIterations;
+    }
+
+    public Integer getPanicArgonParallelism() {
+        return panicArgonParallelism;
+    }
+
+    public void setPanicArgonParallelism(final Integer panicArgonParallelism) {
+        this.panicArgonParallelism = panicArgonParallelism;
     }
 }

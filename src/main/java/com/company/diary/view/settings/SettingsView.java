@@ -138,6 +138,7 @@ public class SettingsView extends StandardView {
             content.add(tags.isEmpty() ? new Paragraph(message("tags.none")) : tagsGrid);
         } else {
             tags = List.of();
+            tagsGrid.setItems(List.of());
             content.add(new Paragraph(message("needsOpen")));
         }
 
@@ -181,16 +182,19 @@ public class SettingsView extends StandardView {
 
     private void renderParanoia() {
         content.add(new H4(message("section.paranoia")));
+        if (!vaultService.isUnlocked()) {
+            // whoever has only the login must not even see whether a panic password is set
+            content.add(new Paragraph(message("needsOpen")));
+            return;
+        }
         boolean panicSet = vaultService.hasPanicPassword();
         Paragraph panicState = new Paragraph(message(panicSet ? "panic.on" : "panic.off"));
         panicState.setId("panicState");
         Button panic = new Button(message(panicSet ? "panic.change" : "panic.set"), VaadinIcon.EXCLAMATION.create(),
                 e -> vaultDialogs.openPanic(this::render));
         panic.setId("panicButton");
-        Button panicOff = new Button(message("panic.remove"), e -> {
-            vaultService.removePanicPassword();
-            render();
-        });
+        Button panicOff = new Button(message("panic.remove"), e -> vaultDialogs.askPassword(message("panic.remove"),
+                vaultService::removePanicPassword, this::render));
         panicOff.setId("panicOffButton");
         panicOff.setVisible(panicSet);
         content.add(new Paragraph(message("panic.text")), panicState, new HorizontalLayout(panic, panicOff));
@@ -203,8 +207,12 @@ public class SettingsView extends StandardView {
                 : messages.formatMessage(getClass(), "deadman.days", d));
         deadman.setValue(vaultService.deadmanDays().orElse(0));
         deadman.addValueChangeListener(e -> {
-            vaultService.setDeadmanDays(e.getValue() == null || e.getValue() == 0 ? null : e.getValue());
-            render();
+            if (!e.isFromClient()) {
+                return;
+            }
+            Integer days = e.getValue() == null || e.getValue() == 0 ? null : e.getValue();
+            vaultDialogs.askPassword(message("deadman.label"), pw -> vaultService.setDeadmanDays(days, pw),
+                    this::render);
         });
         content.add(new Paragraph(message("deadman.text")), deadman);
         vaultService.deadmanDaysLeft().ifPresent(days -> {
