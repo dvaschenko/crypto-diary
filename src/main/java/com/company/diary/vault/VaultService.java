@@ -5,6 +5,7 @@ import com.company.diary.crypto.CryptoException;
 import com.company.diary.crypto.CryptoService;
 import com.company.diary.crypto.Sealed;
 import com.company.diary.entity.Block;
+import com.company.diary.entity.MoodCheckIn;
 import com.company.diary.entity.SecretText;
 import com.company.diary.entity.User;
 import com.company.diary.entity.UserVault;
@@ -143,7 +144,7 @@ public class VaultService {
     }
 
     /**
-     * Forgets the secret password: every locked text of the current user becomes "lost".
+     * Forgets the secret password: every locked text (blocks, mood notes) of the current user becomes "lost".
      */
     public void reset() {
         User user = currentUser();
@@ -151,12 +152,15 @@ public class VaultService {
                 .query("e.entry.owner.id = ?1 and e.content.locked = true", user.getId())
                 .list()
                 .forEach(block -> {
-                    SecretText content = block.getContent();
-                    content.setLost(true);
-                    content.setCipher(null);
-                    content.setNonce(null);
-                    content.setPlain(null);
+                    markLost(block.getContent());
                     dataManager.save(block);
+                });
+        dataManager.load(MoodCheckIn.class)
+                .query("e.owner.id = ?1 and e.note.locked = true", user.getId())
+                .list()
+                .forEach(checkIn -> {
+                    markLost(checkIn.getNote());
+                    dataManager.save(checkIn);
                 });
         loadVault().ifPresent(dataManager::remove);
         failures.remove(user.getId());
@@ -208,6 +212,18 @@ public class VaultService {
     public String blockAad(final Block block) {
         int keyVersion = loadVault().map(UserVault::getKeyVersion).orElse(1);
         return "Block:" + block.getId() + ":" + keyVersion;
+    }
+
+    public String moodAad(final MoodCheckIn checkIn) {
+        int keyVersion = loadVault().map(UserVault::getKeyVersion).orElse(1);
+        return "MoodCheckIn:" + checkIn.getId() + ":" + keyVersion;
+    }
+
+    private static void markLost(final SecretText text) {
+        text.setLost(true);
+        text.setCipher(null);
+        text.setNonce(null);
+        text.setPlain(null);
     }
 
     private void publish(final UUID userId, final boolean locked) {
