@@ -13,6 +13,7 @@ import com.company.diary.vault.VaultService;
 import com.company.diary.vault.VaultUiEvent;
 import com.company.diary.view.common.HiddenDiaryPanel;
 import com.company.diary.view.main.MainView;
+import com.company.diary.view.mood.MoodDialogs;
 import com.vaadin.flow.component.Key;
 import com.vaadin.flow.component.KeyModifier;
 import com.vaadin.flow.component.button.Button;
@@ -78,6 +79,8 @@ public class EntryEditorView extends StandardView {
     private Messages messages;
     @Autowired
     private Notifications notifications;
+    @Autowired
+    private MoodDialogs moodDialogs;
 
     private String idParam;
     private String templateParam;
@@ -204,8 +207,14 @@ public class EntryEditorView extends StandardView {
         trash.setId("trashButton");
         trash.setTooltipText(message("toTrash"));
         trash.addThemeVariants(ButtonVariant.LUMO_TERTIARY, ButtonVariant.LUMO_ERROR);
+        Button mood = new Button(message("moodButton"), VaadinIcon.SMILEY_O.create(), e -> {
+            cache.save(doc); // the check-in links to a saved entry
+            moodDialogs.open(doc.getId(), () -> notifications.create(message("moodSaved")).show());
+        });
+        mood.setId("moodButton");
+        mood.addThemeVariants(ButtonVariant.LUMO_TERTIARY);
         status.setId("saveStatus");
-        HorizontalLayout header = new HorizontalLayout(back, title, date, trash, status);
+        HorizontalLayout header = new HorizontalLayout(back, title, date, mood, trash, status);
         header.setDefaultVerticalComponentAlignment(FlexComponent.Alignment.BASELINE);
         header.setWrap(true);
         content.add(header);
