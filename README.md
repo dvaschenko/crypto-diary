@@ -63,6 +63,13 @@ docker compose up -d diary-postgres      # база на localhost:5434, diary/d
 
 ## Что защищено, а что нет
 
+**Независимого аудита криптографии не было.** Схема собрана из стандартных
+примитивов (X25519, HKDF-SHA256, AES-256-GCM, Argon2id), своих алгоритмов здесь
+нет, но собрана она одним человеком и никем со стороны не проверялась. Прежде
+чем доверять дневнику что-то, за что вам может грозить реальная опасность,
+исходите из того, что ошибка в сборке возможна. Разбор схемы и замечания
+приветствуются.
+
 **Защищено:**
 - от утечки базы, резервных копий и администратора установки: снаружи только шифротекст;
 - от случайного взгляда: режим фокуса, шторка, «Спрятать всё»;
@@ -89,8 +96,7 @@ docker compose up -d diary-postgres      # база на localhost:5434, diary/d
 
 - Список английских слов для фраз: EFF Large Wordlist, CC BY 3.0.
 - Русский список выведен из FrequencyWords (Hermit Dave), CC BY-SA 4.0. Подробности в `src/main/resources/com/company/diary/passphrase/README.md`.
-- Лицензию самого дневника выбирает автор.
-<!-- Choose a license before publishing (e.g. MIT or Apache-2.0) and put it in LICENSE. -->
+- Сам дневник распространяется под Apache License 2.0, см. `LICENSE`.
 
 ---
 
@@ -157,6 +163,13 @@ Tests: `./gradlew test` (needs Docker).
 
 ## What is protected and what is not
 
+**The cryptography has had no independent audit.** The scheme is built from
+standard primitives (X25519, HKDF-SHA256, AES-256-GCM, Argon2id) and invents
+nothing of its own, but it was assembled by one person and reviewed by nobody
+else. Before trusting this diary with something that could put you in real
+danger, assume an assembly mistake is possible. Review and criticism of the
+scheme are welcome.
+
 **Protected:**
 - against leaked databases, backups and the installation's administrator: only ciphertext is stored;
 - against a casual glance: focus mode, shutter, "Hide all";
@@ -183,5 +196,4 @@ No import yet; the format is ready for it.
 
 - English passphrase words: EFF Large Wordlist, CC BY 3.0.
 - The Russian list is derived from FrequencyWords (Hermit Dave), CC BY-SA 4.0; see `src/main/resources/com/company/diary/passphrase/README.md`.
-- The diary's own license is up to the author.
-<!-- Choose a license before publishing (e.g. MIT or Apache-2.0) and put it in LICENSE. -->
+- The diary itself is distributed under the Apache License 2.0, see `LICENSE`.
