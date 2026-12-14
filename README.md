@@ -1,6 +1,7 @@
 # Crypto diary
 
 *[Русская версия](README.ru.md)*
+
 An open-source personal diary for people who write things meant to stay secret. Entries, practices, mood check-ins, own templates and tags are all stored encrypted. You can write at any time, even while the diary is hidden; reading needs the secret password.
 
 ## How it works
