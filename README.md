@@ -1,7 +1,5 @@
 # Crypto diary
 
-*[Русская версия](README.ru.md)*
-
 An open-source personal diary for people who write things meant to stay secret. Entries, practices, mood check-ins, own templates and tags are all stored encrypted. You can write at any time, even while the diary is hidden; reading needs the secret password.
 
 ## How it works
@@ -97,3 +95,7 @@ No import yet; the format is ready for it.
 - English passphrase words: EFF Large Wordlist, CC BY 3.0.
 - The Russian list is derived from FrequencyWords (Hermit Dave), CC BY-SA 4.0; see `src/main/resources/com/company/diary/passphrase/README.md`.
 - The diary itself is distributed under the Apache License 2.0, see `LICENSE`.
+
+---
+
+**Other languages:** [Русский](README.ru.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md)

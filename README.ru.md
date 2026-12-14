@@ -1,7 +1,5 @@
 # Крипто-дневник
 
-*[English version](README.md)*
-
 Личный дневник с открытым исходным кодом для тех, кто пишет заведомо тайное. Записи, практики, отметки настроения, свои шаблоны и метки — всё хранится зашифрованным. Писать можно в любой момент, даже когда дневник спрятан. Прочитать — только после ввода секретного пароля.
 
 ## Как это устроено
@@ -97,3 +95,7 @@ docker compose up -d diary-postgres      # база на localhost:5434, diary/d
 - Список английских слов для фраз: EFF Large Wordlist, CC BY 3.0.
 - Русский список выведен из FrequencyWords (Hermit Dave), CC BY-SA 4.0. Подробности в `src/main/resources/com/company/diary/passphrase/README.md`.
 - Сам дневник распространяется под Apache License 2.0, см. `LICENSE`.
+
+---
+
+**Другие языки:** [English](README.md) · [Deutsch](README.de.md) · [Español](README.es.md) · [Français](README.fr.md) · [Italiano](README.it.md)
